@@ -32,6 +32,11 @@ async function create(){
 async function test(){
  await db.install(fixtures)
  await boot()
+ const active=await (await fetch(base.replace('/api','/players.json'))).json()
+ assert.deepEqual(active,require('./players.json'))
+ const legacy=await (await fetch(base.replace('/api','/players.json?catalogue=ipl26'))).json()
+ assert.deepEqual(legacy,(await db.pool.query("SELECT profile FROM aa_players WHERE id LIKE 'ipl26-%' ORDER BY (profile->>'seq')::int")).rows.map(row=>row.profile))
+ await assert.rejects(api({},'create',{...opts,ids:['ipl26-1']}),/Refresh/)
  const a=await create(),b=await api(a,'join',{name:'Blues',color:'#0055ee'})
  const other=await create()
  await assert.rejects(api({...a,token:b.token+'x'}))
@@ -165,7 +170,7 @@ async function passAndReplay(){
  const all=catalogue.arrange(profiles,'grouped')
  assert.equal(all.sets.length,11)
  assert.equal(all.sets[0].size,10)
- assert.equal(new Set(all.ids).size,350)
+ assert.equal(new Set(all.ids).size,256)
  const pool=[profiles[0],profiles.find(x=>x.set==='UFA1')]
  await db.install(pool)
  const a=await api({},'create',{...opts,ids:pool.map(p=>p.id),capacity:4,format:'grouped',secondChance:true})
@@ -228,7 +233,13 @@ async function passAndReplay(){
 }
 
 async function squadSeason(){
- const pool=require('./players.json').filter(p=>p.seq<=13||p.seq>13&&p.country==='India').slice(0,27)
+ // Exercise the ninth overseas bid at position 12, then fill the squad including a keeper.
+ const profiles=require('./players.json')
+ const first=profiles.filter(p=>p.country==='India').slice(0,4)
+ const overseas=profiles.filter(p=>p.seq>first.at(-1).seq&&p.country!=='India').slice(0,9)
+ const keeper=profiles.find(p=>p.seq>overseas.at(-1).seq&&p.country==='India'&&p.role==='WICKETKEEPER')
+ const pool=[...first,...overseas,...profiles.filter(p=>p.seq>=keeper.seq&&p.country==='India').slice(0,14)]
+ assert.equal(pool.length,27)
  await db.install(pool)
  const a=await api({},'create',{...opts,ids:pool.map(p=>p.id)})
  rooms.push(a.id)

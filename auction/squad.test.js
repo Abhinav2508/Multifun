@@ -7,8 +7,8 @@ async function test(){
  const {sets,ids}=arrange(players,'grouped')
  const room={queue:ids,settings:{sets},history:[],status:'RUNNING',progress:{pos:0}}
  const {rows,lots,byId}=directory(players,room)
- assert.equal(byId.size,350)
- assert.equal(stats(rows).Upcoming,349)
+ assert.equal(byId.size,256)
+ assert.equal(stats(rows).Upcoming,255)
  assert.deepEqual(lots.slice(1,6).map(x=>x.p.id),ids.slice(1,6))
  for(const p of players){
   assert.ok(flags[p.country])
@@ -36,6 +36,6 @@ async function test(){
  assert.throws(()=>validate(players,{...xi,ids:players.filter(p=>p.country!=='India').slice(0,11).map(p=>p.id)},assert),/overseas/)
  assert.throws(()=>validate(players,{...xi,keeper:'unknown'},assert))
  assert.throws(()=>validate(players,{...xi,captain:'unknown'},assert))
- console.log('PASS 350 players, flags, filters, status, queue, squad limits and XI')
+ console.log('PASS 256 players, flags, filters, status, queue, squad limits and XI')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

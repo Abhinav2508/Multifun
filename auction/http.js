@@ -36,6 +36,11 @@ module.exports=async function handle(req,res){
   if(req.method==='GET'){
    const name=/^\/auction(?:\/[A-F0-9]{18})?\/?$/i.test(url)?'index.html':url.slice('/auction/'.length)
    if(!clients.includes(name))return send(404,{error:'Unknown page'})
+   // Older saved rooms still reference the original public catalogue in PostgreSQL.
+   if(req.url==='/auction/players.json?catalogue=ipl26'&&db){
+    const {rows}=await db.pool.query("SELECT profile FROM aa_players WHERE id ~ '^ipl26-[0-9]+$' ORDER BY (profile->>'seq')::int")
+    return send(200,rows.map(row=>row.profile))
+   }
    if(name.startsWith('three.'))res.setHeader('Cache-Control','private, max-age=3600')
    const dir=name.startsWith('three.')?path.dirname(require.resolve('three')):__dirname
    const file=await fs.promises.readFile(path.join(dir,name))

@@ -16,7 +16,7 @@ Run the same migration before switching the server to this version. It adds defa
 ## Playing
 
 - Choose 2–10 teams. All seats must be ready. Every team has a number and a colour. The default purse is ₹100 crore. Prices are integer lakhs in storage. The default countdown is 60 seconds (5-180 configurable). The host can keep shortlist order or use grouped sets.
-- Grouped rooms feature up to ten selected capped players by reserve price, with shortlist position breaking ties. This marquee group is a game rule. The remaining sets use the published capped status and role codes BA, AL, WK, FA and SP. Empty groups are skipped. Each set gets a brief summary. The optional second chance lets the host append unsold lots once after completion and keeps first-round outcomes in the ledger.
+- Grouped rooms feature up to ten selected capped players by reserve price, with shortlist position breaking ties. This marquee group is a game rule. The remaining sets use the catalogue capped status and role codes BA, AL, WK, FA and SP. Empty groups are skipped. Each set gets a brief summary. The optional second chance lets the host append unsold lots once after completion and keeps first-round outcomes in the ledger.
 - PASS applies to the current lot only and cannot be reversed. A leading bid stays binding. If no eligible challenger remains, the leader wins immediately or the player goes unsold without a bid. A possible market crash counts when determining affordability.
 - Wide shows every team. Focus on the stage or follow the high bidder, zoom, or reset to wide. Reduced motion skips paddle animation. The team list and 2D mode work without WebGL. Select a team to inspect its squad. Watchlists and objectives are private.
 - Room chat is shared by all members on the invitation, including those joining later. Keep keys private. PostgreSQL retains the last 50 messages, up to 240 characters each. Sending messages does not change bid versions or deadlines.
@@ -37,15 +37,12 @@ The optional private XI requires 11 owned players including a named captain and 
 
 ## Data provenance
 
-The original announcement lists 350 players. The linked PDF now runs through 369. The import uses serials 1–350, ending with Parikshit Valsangkar, excluding the 19 additions. It retains the printed ages, set numbers, roles, country and reserve price. These rows count 238 Indian players versus 240 in the announcement. No country was altered to force agreement.
+The custom 2027 pool includes 251 distinct supplied players and five unsold additions. No franchise assignments are included. Base prices are gameplay estimates based on prominence and IPL appearances. The game uses the IPL 2027 auction list for matched entries. Other roles are curated and capped status uses recorded international appearances, without applying special eligibility exemptions.
 
-- https://www.iplt20.com/news/article/tata-ipl-2026-player-auction-list-announced
-- https://www.iplt20.com/cms/files/jot2qw8s50z1/6I7aEzrceYYpeUVi2qZm3/ce1814c9d6d5b2a8e112f45202804884/TATA-IPL-2026-Auction-List-8.12.25.pdf
-- https://indianexpress.com/article/sports/cricket/ipl-auction-2026-who-are-the-19-players-added-to-350-man-shortlist-including-a-malaysian-cricketer-10422885/
-- https://www.iplt20.com/auction/2026
+Additional match counts are derived from [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/) through 16 December 2026. These counts reflect available scorecards and may be incomplete. Unavailable fields are null.
 
-The 77 historical sales match by normalized name and country. Unverified outcomes are null, including players who may never have come up for bidding. Historical sales do not affect game assignments. Initials substitute for player photographs.
+Seed the new IDs with the existing auction installer before creating rooms. Keep previous IDs in PostgreSQL for saved lots.
 
 ## Tests
 
-Run `npm test` for regressions and data validation. For `npm run test:auction`, set AUCTION_TEST_URL to a dedicated disposable PostgreSQL database on localhost. Leave port 46218 available. Do not run another scheduler against the test database. The tests install tables and fixtures, kill and restart Node processes, simulate an hour of absence, accelerate deadlines through 350 lots, and delete their own rooms and fixture IDs. The 350 player profiles remain. These tests do not simulate six hours of continuous traffic.
+Run `npm test` for regressions and data validation. For `npm run test:auction`, set AUCTION_TEST_URL to a dedicated disposable PostgreSQL database on localhost. Leave port 46218 available. Do not run another scheduler against the test database. The tests install tables and fixtures, kill and restart Node processes, simulate an hour of absence, accelerate deadlines through 256 lots, and delete their own rooms and fixture IDs. The 256 player profiles remain. These tests do not simulate six hours of continuous traffic.

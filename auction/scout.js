@@ -1,5 +1,5 @@
 import {directory,matches,stats,flags,origin,roles,suggestion} from './directory.mjs'
-import {card} from './desk.js'
+import {card,roomPlayers} from './desk.js'
 const $=id=>document.getElementById(id)
 const pages={hall:'Auction hall',queue:'Upcoming players',directory:'Player directory',mine:'My team',all:'All teams',sets:'Auction sets',watch:'Watchlist',results:'Results'}
 const targetKeys=[...roles,'FA','SP']
@@ -106,9 +106,7 @@ export function scout(price,act,note){
   if(!$('browse').childElementCount)$('browse').innerHTML=Object.entries(pages).map(([id,title])=>btn(id,title)).join('')
   if(library)return refresh()
   try{
-   const list=await (await fetch('/auction/players.json')).json()
-   if(list.length!==350||new Set(list.map(p=>p.id)).size!==350)throw Error()
-   library=list;refresh()
+   library=await roomPlayers(s);refresh()
   }catch{signature='';note('Cannot load the full player directory. Refresh to retry.')}
  }
  function metrics(t){

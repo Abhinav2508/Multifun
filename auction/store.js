@@ -48,7 +48,8 @@ function store(url){
    if(creating){
     code=randomBytes(9).toString('hex').toUpperCase()
     const cfg=settings(v)
-    guard(Array.isArray(v.ids)&&integer(v.ids.length,1,350)&&new Set(v.ids).size===v.ids.length,'Choose a valid player pool')
+    guard(Array.isArray(v.ids)&&integer(v.ids.length,1,require('./players.json').length)&&new Set(v.ids).size===v.ids.length,'Choose a valid player pool')
+    guard(!v.ids.some(id=>String(id).startsWith('ipl26-')),'Refresh to load the current catalogue')
     const players=await q("SELECT profile FROM aa_players WHERE id=ANY($1) ORDER BY (profile->>'seq')::int",v.ids)
     guard(players.length===v.ids.length,'Unknown player')
     const order=catalogue.arrange(players.map(x=>x.profile),cfg.format)

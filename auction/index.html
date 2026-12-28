@@ -2,11 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Auction Arena · Multifun</title><link rel="stylesheet" href="/auction/arena.css"><link rel="stylesheet" href="/site.css"></head>
 <body class="game-page amber">
-<header class="mast"><a class="home-link" href="/">← Home</a><a class="brand" href="/">Multifun</a><small id="network">Cricket • 2026</small></header>
+<header class="mast"><a class="home-link" href="/">← Home</a><a class="brand" href="/">Multifun</a><small id="network">Cricket • 2027</small></header>
 <div id="notice" role="status"></div>
 <main id="home">
 <section class="hero"><small>Multifun / Cricket club</small><h1>Auction<br><i>Arena.</i></h1>
-<p>One purse. 350 players. Raise your paddle against up to nine friends to build your franchise.</p>
+<p>One purse. 256 players. Raise your paddle against up to nine friends to build your franchise.</p>
 <button id="create">Create auction →</button>
 <form id="join"><label>Invitation link or room code<input name="room" required placeholder="Paste your invite"></label><button class="alt">Join auction</button></form>
 <div id="saved"></div></section>
@@ -17,10 +17,10 @@
 <label>Purse (₹ crore)<input name="budget" type="number" min="5" max="500" step=".01" required value="100"></label>
 <label>Seconds per lot<input name="seconds" type="number" min="5" max="180" value="60" required></label>
 <label>Increment (₹ lakh)<input name="step" type="number" min="1" max="500" value="50" required></label></div>
-<label>Set order<select name="format"><option value="grouped">Marquee first, then capped and uncapped roles</option><option value="official">Original shortlist order</option></select></label>
+<label>Set order<select name="format"><option value="grouped">Marquee first, then capped and uncapped roles</option><option value="official">Catalogue order</option></select></label>
 <p class="hint">The marquee set features up to ten capped players with the highest reserve prices. Shortlist order breaks ties.</p>
 <label><input name="secondChance" type="checkbox"> Allow the host to start a second-chance round at the end</label>
-<label>Player pool<select id="pool"><option value="all">Full shortlist · 350</option><option value="custom">Select individual players</option></select></label>
+<label>Player pool<select id="pool"><option value="all">Full shortlist · 256</option><option value="custom">Select individual players</option></select></label>
 <div id="picker" hidden><input type="search" placeholder="Search player, country, role or set" id="find"><div id="list"></div><b id="total"></b></div>
 <label><input name="reset" type="checkbox" checked> Reset timer on accepted bids</label>
 <label><input name="autopause" type="checkbox" checked> Pause after host is away for 30s</label>

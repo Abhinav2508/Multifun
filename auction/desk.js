@@ -55,6 +55,12 @@ export function report(s,price,name,owned){
    ${s.teams.map(t=>'<p>'+name(t.id)+' · '+requirements(owned(t))+'</p>').join('')}`)
  }
 }
+export async function roomPlayers(state){
+ const legacy=state.queue[0]?.startsWith('ipl26-')
+ const list=await (await fetch('/auction/players.json'+(legacy?'?catalogue=ipl26':''))).json()
+ if(list.length!==(legacy?350:256)||new Set(list.map(p=>p.id)).size!==list.length)throw Error('Incomplete catalogue')
+ return list
+}
 export function strategy(getState,price,act){
  let library=[]
  const watched=id=>getState().watchlist.includes(id)
@@ -70,7 +76,7 @@ export function strategy(getState,price,act){
  $('strategy').ontoggle=async()=>{
   if(!$('strategy').open||library.length)return
   try{
-   const data=await (await fetch('/auction/players.json')).json()
+   const data=await roomPlayers(getState())
    library=data.sort((a,b)=>a.name.localeCompare(b.name))
    const options=library.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')
    $('leftPlayer').innerHTML=$('rightPlayer').innerHTML=options

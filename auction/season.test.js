@@ -25,7 +25,7 @@ async function season(){
   assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
   const views=await Promise.all(teams.map(t=>run(t)))
   for(const state of views)assert.deepEqual(state.bids,views[0].bids)
-  for(let pos=0;pos<350;pos++){
+  for(let pos=0;pos<256;pos++){
    if(pos%5===4){
     const hidden=await run(a,'state',{from:pos})
     assert.equal(hidden.progress.phase,'MYSTERY')
@@ -41,9 +41,9 @@ async function season(){
   }
   const final=await run(teams[9])
   assert.equal(final.status,'COMPLETED')
-  assert.equal(final.history.length,350)
+  assert.equal(final.history.length,256)
   assert.equal(final.teams.reduce((sum,t)=>sum+t.purse,0),100000-players[0].base)
-  console.log('PASS 10-team race, 350 ordered lots, mystery reveals, incremental history and final recovery')
+  console.log('PASS 10-team race, 256 ordered lots, mystery reveals, incremental history and final recovery')
  }finally{await db.pool.query('DELETE FROM aa_rooms WHERE id=$1',[a.id])}
 }
 season().finally(()=>db.pool.end()).catch(e=>{console.error(e);process.exitCode=1})
