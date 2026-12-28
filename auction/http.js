@@ -1,0 +1,70 @@
+const fs=require('node:fs')
+const path=require('node:path')
+const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
+const streams=new Map(),rates=new Map()
+const clients=['index.html','arena.css','ui.js','hall.js','players.json','three.module.js','three.core.js']
+const actions=['create','join','ready','state','watch','start','bid','pause','resume','end','cancel','market','transfer']
+function limited(key,max,ms){
+ const now=Date.now()
+ let b=rates.get(key)
+ if(!b||now>=b.end){b={count:0,end:now+ms};rates.set(key,b)}
+ return ++b.count>max
+}
+function notify(code,result){
+ if(result.event)for(const res of streams.get(code)||[]){
+  if(!res.writableNeedDrain)res.write(JSON.stringify({version:result.version})+'\n')
+ }
+}
+let ticking=false
+async function tick(){
+ if(!db||ticking)return
+ ticking=true
+ try{
+  const {rows}=await db.pool.query(`SELECT code FROM aa_rooms r JOIN aa_members m ON m.room=r.id AND m.id=r.host
+   WHERE status='RUNNING' AND least(due,case when (settings->>'autopause')::boolean then seen+30000 else due end)
+    <=extract(epoch from clock_timestamp())*1000`)
+  for(const {code} of rows)notify(code,await db.run(code,null,'tick'))
+ }catch(e){console.error('Auction scheduler',e.code)}
+ finally{ticking=false}
+}
+if(db)setInterval(tick,500).unref()
+setInterval(()=>{for(const [k,b] of rates)if(b.end<Date.now())rates.delete(k)},60000).unref()
+module.exports=async function handle(req,res){
+ const send=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body))}
+ try{
+  const url=req.url.split('?')[0]
+  if(req.method==='GET'){
+   const name=/^\/auction(?:\/[A-F0-9]{18})?\/?$/i.test(url)?'index.html':url.slice('/auction/'.length)
+   if(!clients.includes(name))return send(404,{error:'Unknown page'})
+   if(name.startsWith('three.'))res.setHeader('Cache-Control','private, max-age=3600')
+   const dir=name.startsWith('three.')?path.dirname(require.resolve('three')):__dirname
+   const file=await fs.promises.readFile(path.join(dir,name))
+   res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'text/javascript','json':'application/json'})[name.split('.').pop()]+'; charset=utf-8')
+   return res.end(file)
+  }
+  if(url!=='/auction/api'||req.method!=='POST'||req.headers['content-type']!=='application/json')return send(400,{error:'Invalid request'})
+  if(!db)return send(503,{error:'Auction Arena needs a configured PostgreSQL database.'})
+  let raw=''
+  req.setEncoding('utf8')
+  for await(const chunk of req){raw+=chunk;if(raw.length>16000)return send(413,{error:'Request too large'})}
+  const {code='',action,value={},token=''}=JSON.parse(raw)||{}
+  if(!actions.includes(action)||typeof code!=='string'||typeof token!=='string'||!value||typeof value!=='object')return send(400,{error:'Invalid action'})
+  const ip=req.socket.remoteAddress
+  if(limited(ip,300,1000)||(action==='create'&&limited(ip+'create',30,60000))||
+   (action==='bid'&&limited(token,6,1000)))return send(429,{error:'Slow down and retry'})
+  const result=await db.run(code,token,action==='watch'?'state':action,value)
+  notify(code,result)
+  if(action!=='watch')return send(200,result)
+  if(streams.get(code)?.size>=40)return send(429,{error:'Too many live streams'})
+  if(!streams.has(code))streams.set(code,new Set())
+  const listeners=streams.get(code)
+  listeners.add(res)
+  res.writeHead(200,{'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no'})
+  res.write(JSON.stringify({version:result.version})+'\n')
+  const timer=setInterval(()=>res.write('{}\n'),12000)
+  res.on('close',()=>{clearInterval(timer);listeners.delete(res);if(!listeners.size)streams.delete(code)})
+ }catch(e){
+  if(!e.public)console.error('Auction API',e.code||e.name)
+  send(e.public?409:500,{error:e.public?e.message:'Auction unavailable. Check database or retry.'})
+ }
+}

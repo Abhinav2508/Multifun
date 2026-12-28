@@ -1,0 +1,263 @@
+const $=id=>document.getElementById(id)
+const price=n=>'₹'+(n/100).toFixed(2)+' Cr'
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const key='arena:'
+let code=location.pathname.split('/')[2]?.toUpperCase(),token=code&&localStorage.getItem(key+code)
+let s,players=[],offset=0,busy=false,watching=false,syncing=false,dirty=false,connected=false
+let scene,flat=localStorage.arenaFlat==='yes',loading=false,lastClock='',message
+const team=id=>s.teams.find(t=>t.id===id)
+const name=id=>esc(team(id)?.name||'—')
+const g=()=>s.progress
+const next=()=>g().amount?g().amount+(g().step||s.settings.step):s.player?.base
+const left=()=>Math.ceil((g().left??Math.max(0,s.due-(Date.now()+offset)))/1000)
+function note(text){
+ $('notice').textContent=text;clearTimeout(message)
+ message=setTimeout(()=>$('notice').textContent='',5500)
+}
+function network(ok){
+ connected=ok
+ $('network').textContent=ok?'● Connected':'Reconnecting…'
+}
+async function request(action,value,secret=token){
+ const res=await fetch('/auction/api',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action,value:{...value,from:s?.history.length||0},code,token:secret||''}),signal:action==='watch'?undefined:AbortSignal.timeout(12000)})
+ if(action==='watch'&&res.ok)return res.body
+ const x=await res.json()
+ if(x.error)throw Error(x.error)
+ return x
+}
+async function refresh(){
+ if(syncing){dirty=true;return}
+ syncing=true
+ try{
+  do{
+   dirty=false
+   const x=await request('state',{version:s?.version})
+   apply(x)
+  }while(dirty)
+ }catch(e){network(false);note(e.message)}
+ finally{syncing=false}
+}
+async function watch(){
+ if(watching)return
+ watching=true
+ try{
+  const reader=(await request('watch')).pipeThrough(new TextDecoderStream()).getReader()
+  let buf=''
+  for(;;){
+   const part=await reader.read()
+   if(part.done)break
+   buf+=part.value
+   const lines=buf.split('\n');buf=lines.pop()
+   for(const line of lines)if(JSON.parse(line).version>s.version)refresh()
+  }
+ }catch{network(false)}
+ finally{watching=false;setTimeout(watch,2200)}
+}
+function apply(x){
+ if(s&&x.version<s.version)return
+ network(true)
+ offset=x.now-Date.now()
+ if(x.heartbeat){
+  s.teams.forEach(t=>t.online=x.online.includes(t.id))
+  standings()
+  return
+ }
+ const initial=!s
+ if(x.offset)x.history=s.history.slice(0,x.offset).concat(x.history)
+ s=x
+ if(initial){
+  $('home').hidden=$('access').hidden=true;$('room').hidden=false
+  watch();setInterval(refresh,6000)
+ }
+ render()
+ if(x.rejected)note(x.rejected)
+}
+async function act(action,value){
+ if(busy)return
+ busy=true
+ try{
+  const x=await request(action,value)
+  if(x.token){
+   token=x.token;code=x.code
+   history.replaceState(null,'','/auction/'+code)
+   localStorage.setItem(key+code,token)
+   localStorage.setItem('arenaTitle:'+code,x.title)
+   delete x.token
+  }
+  apply(x)
+  if(action==='start')document.activeElement.blur()
+  if(action==='bid'&&!x.rejected)note('Bid accepted · '+price(value.amount))
+ }catch(e){note(e.message);if(s)refresh()}
+ finally{busy=false}
+}
+const identity='<label>Team name<input name="name" required minlength="2" maxlength="32" placeholder="Delhi Falcons"></label><label>Team colour<input type="color" name="color" value="#9972ef" style="height:50px"></label>'
+$('owner').innerHTML=$('guest').innerHTML=identity
+$('create').onclick=async()=>{
+ try{
+  players=await (await fetch('/auction/players.json')).json()
+  $('setup').hidden=false
+  $('list').innerHTML=players.map(p=>`<label><input type="checkbox" value="${p.id}"> #${p.seq} · ${p.name} · ${p.country} · ${p.role} · ${p.set} · ${price(p.base)}</label>`).join('')
+  $('setup').scrollIntoView({behavior:'smooth'})
+ }catch{note('Could not load the shortlist. Retry.')}
+}
+$('pool').onchange=()=>$('picker').hidden=$('pool').value==='all'
+$('find').oninput=e=>{for(const l of $('list').children)l.hidden=!l.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
+$('list').onchange=()=>$('total').textContent=document.querySelectorAll('#list :checked').length+' selected'
+function form(id,fn){
+ $(id).onsubmit=e=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.target)))}
+}
+form('configure',v=>{
+ const ids=$('pool').value==='all'?players.map(p=>p.id):[...document.querySelectorAll('#list :checked')].map(x=>x.value)
+ if(!ids.length)return note('Choose at least one player')
+ act('create',{...v,ids,budget:Math.round(v.budget*100),capacity:+v.capacity,seconds:+v.seconds,step:+v.step,
+  reset:!!v.reset,autopause:!!v.autopause,market:!!v.market,mystery:!!v.mystery})
+})
+form('join',v=>{
+ const id=v.room.trim().replace(/\/$/,'').split('/').pop().toUpperCase()
+ if(!/^[A-F0-9]{18}$/.test(id))return note('Check the invitation code')
+ location.assign('/auction/'+id)
+})
+form('enter',v=>act('join',v))
+async function recover(secret){
+ try{
+  const x=await request('state',{},secret)
+  token=secret;localStorage.setItem(key+code,token);localStorage.setItem('arenaTitle:'+code,x.title)
+  apply(x)
+ }catch(e){note(e.message)}
+}
+form('recover',v=>recover(v.key.trim()))
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(location.href);note('Invitation copied')}
+ catch{prompt('Invitation',location.href)}
+}
+$('key').onclick=()=>prompt('Private team key. Save securely to reconnect on another device. Never share with other teams.',token)
+function requestId(){
+ // LAN invites may be opened over HTTP where randomUUID is unavailable.
+ if(crypto.randomUUID)return crypto.randomUUID()
+ return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=> (crypto.getRandomValues(new Uint8Array(1))[0]&15).toString(16))
+}
+function bid(){
+ if(s&&connected&&!$('bid').disabled)act('bid',{request:requestId(),version:s.version,pos:g().pos,amount:next()})
+}
+$('bid').onclick=bid
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!e.repeat&&s&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)&&!$('play').hidden&&(!e.target.closest('button')||e.target.id==='bid')){e.preventDefault();bid()}
+})
+function button(action,text){return `<button class="alt" data-action="${action}">${text}</button>`}
+$('room').addEventListener('click',e=>{
+ const a=e.target.dataset.action
+ if(!a)return
+ if(['end','cancel','transfer'].includes(a)&&!confirm(a==='end'?'Settle this lot and end the auction?':'Confirm '+a+'?'))return
+ act(a,{ready:!team(s.me).ready,id:$('transfer')?.value})
+})
+function standings(){
+ const lobby=s.status==='LOBBY'
+ const rows=s.teams.map(t=>`<div class="item ${g().leader===t.id?'active':''}" style="--color:${t.color}">
+  <strong>#${t.number} ${name(t.id)}</strong> ${t.id===s.host?'♛':''} ${t.id===s.me?' · You':''}
+  <br>${!t.online?'Away · ':''}${lobby?(t.ready?'Ready':'Waiting'):price(t.purse)+' · '+owned(t).length+' players'}</div>`).join('')
+ if(lobby)$('seats').innerHTML=rows
+ else $('teams').innerHTML='<small>Team purses</small>'+rows
+}
+function render(){
+ const host=s.me===s.host,me=team(s.me),lobby=s.status==='LOBBY',done=['COMPLETED','CANCELLED'].includes(s.status)
+ $('title').textContent=s.title
+ $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
+ $('stats').hidden=lobby||s.status==='CANCELLED'
+ const cfg=s.settings
+ $('lobby').innerHTML=lobby?`<section><small>Invite code · ${code}</small><h2>${s.teams.length} / ${cfg.capacity} franchises</h2>
+ <p>${g().total} lots · ${price(cfg.budget)} each · ${cfg.seconds}s · ${price(cfg.step)} step · Reset ${cfg.reset?'on':'off'} · Host auto-pause ${cfg.autopause?'on':'off'}</p>
+ <div id="seats"></div><p>Save your recovery key privately before leaving this device.</p>
+ ${button('ready',me.ready?'Not ready':'Ready up')}</section>`:''
+ standings()
+ const paused=s.status==='PAUSED'
+ let tools=''
+ if(host&&!done){
+  tools=lobby?button('start','Start auction')+button('cancel','Cancel room'):button(paused?'resume':'pause',paused?'Resume':'Pause')+
+   (cfg.market&&!paused&&!g().step&&g().phase==='OPEN'?button('market','Market crash · halve step this lot'):'')+button('end','End auction')
+  if((lobby||paused)&&s.teams.length>1)tools+='<select id="transfer" aria-label="New host">'+options(s.teams.filter(t=>t!==me))+'</select>'+button('transfer','Transfer host')
+ }
+ $('controls').innerHTML=tools
+ if(lobby)return
+ if(done){
+  const ranked=[...s.teams].sort((a,b)=>rating(b)-rating(a)||b.purse-a.purse)
+  const win=ranked.filter(t=>rating(t)===rating(ranked[0])&&t.purse===ranked[0].purse)
+  $('results').innerHTML=s.status==='CANCELLED'?'Room cancelled':`<small>Final standings · ${s.history.length} lots</small><h2 class="stamp">🏆 ${win.map(t=>name(t.id)).join(' & ')}</h2>`+
+   ranked.map(t=>`<div class="item">${name(t.id)} · ${rating(t)}/100 · ${price(cfg.budget-t.purse)} spent · ${price(t.purse)} left · ${owned(t).map(x=>x.profile.name).join(', ')||'Empty squad'}</div>`).join('')
+ }else{
+  const p=s.player
+  $('status').textContent=s.status+' · Lot '+(g().pos+1)+' / '+g().total+' · '+g().phase
+  $('profile').innerHTML=p?`<div class="avatar">${p.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</div>
+   <small>Set ${p.setNo} · ${p.set} · ${p.role}</small><h2>${p.name}</h2>
+   ${p.country} · ${p.age} · ${p.status} · ${p.bat} · ${p.bowl||'—'}
+   <p>Tests ${p.tests??'—'} · ODI ${p.odi??'—'} · T20 ${p.t20??'—'} · IPL ${p.ipl??'—'}<br>Base ${price(p.base)} · Step ${price(g().step||cfg.step)}</p>`:'<h2>Mystery player</h2><p>Revealing before bids open…</p>'
+  const settled=['SOLD','UNSOLD'].includes(g().phase)
+  $('leader').innerHTML=(settled?'<div class="stamp">'+g().phase+'</div>':'')+(g().leader?'<b>'+name(g().leader)+' · '+price(g().amount)+'</b>':'No bids')
+  $('tape').innerHTML=s.bids.map(x=>'<div>'+name(x.bidder)+' · '+price(x.amount)+'</div>').join('')
+  $('mine').innerHTML='<small>Your team · #'+me.number+'</small><h2>'+name(s.me)+'</h2><b>'+price(me.purse)+'</b> remaining<p>Private objective · '+objective(me)+'</p>'
+  $('bid').textContent=paused?'Paused':g().phase!=='OPEN'?g().phase:g().leader===me.id?'You lead':me.purse<next()?'Not enough funds':'BID '+price(next())+' ↑'
+  lastClock='';clock();loadHall()
+ }
+ const old=$('squad').value
+ $('squad').innerHTML=options(s.teams);$('squad').value=old||s.me
+ const filter=$('team').value
+ $('team').innerHTML='<option value="">All buyers</option>'+options(s.teams);$('team').value=filter
+ desk()
+}
+function options(teams){return teams.map(t=>'<option value="'+t.id+'">'+name(t.id)+'</option>').join('')}
+function owned(t){return s.history.filter(h=>h.team===t.id)}
+const targets={'BATTER':4,'BOWLER':4,'ALL-ROUNDER':2,'WICKETKEEPER':1}
+function roles(t){return Object.keys(targets).map(k=>[k,owned(t).filter(h=>h.profile.role===k)])}
+function rating(t){
+ return Math.round(roles(t).reduce((sum,[k,items])=>{
+  const pts=items.map(({profile:p})=>5+Math.min(5,(p.tests+p.odi+p.t20+p.ipl)/20)).sort((a,b)=>b-a)
+  return sum+(pts.length?2.5:0)+pts.slice(0,targets[k]).reduce((x,y)=>x+y,0)*90/110
+ },0))
+}
+function objective(t){
+ const list=owned(t)
+ return {india:'Indian batters '+list.filter(x=>x.profile.country==='India'&&x.profile.role==='BATTER').length+'/3',
+  balance:'Roles covered '+roles(t).filter(r=>r[1].length).length+'/4',allround:'All-rounders '+roles(t)[2][1].length+'/2',
+  save:'Keep at least 20% of your purse '+(t.purse>=s.settings.budget/5?'✓':'✕')}[s.objective]
+}
+function desk(){
+ const t=team($('squad').value),items=owned(t),spent=s.settings.budget-t.purse,top=items.reduce((m,h)=>!m||h.amount>m.amount?h:m,null)
+ $('detail').innerHTML=`<h3>${rating(t)}/100 strength · ${items.length} players</h3>${price(t.purse)} left · Average ${price(spent/(items.length||1))} · Highest ${top?top.profile.name+' '+price(top.amount):'—'}
+  <p>${roles(t).map(([role,x])=>role+' '+x.length).join(' · ')}</p>`+items.map(h=>'<div>'+h.profile.name+' · '+price(h.amount)+'</div>').join('')
+ const f=id=>$(id).value
+ $('history').innerHTML=s.history.filter(h=>(!f('result')||f('result')===h.result)&&(!f('team')||f('team')===h.team)&&(!f('role')||f('role')===h.profile.role)&&
+  (h.amount||0)>=+f('min')&&(!f('max')||(h.amount||0)<=+f('max'))).reverse().map(h=>`<div class="item"><b>${h.profile.name}</b> · Base ${price(h.profile.base)} · ${h.count} bids · ${h.result} ${h.team?name(h.team)+' '+price(h.amount):''}</div>`).join('')||'No matching results yet.'
+}
+$('stats').oninput=desk
+function clock(){
+ if(!s||$('play').hidden)return
+ const time=left()
+ $('bid').disabled=!connected||busy||!time||s.status!=='RUNNING'||g().phase!=='OPEN'||s.me===g().leader||team(s.me).purse<next()
+ if(time===lastClock)return
+ lastClock=time
+ $('timer').textContent=time+'s'
+ if(scene&&!flat)scene(s,time,price)
+}
+setInterval(clock,100)
+async function loadHall(){
+ $('hall').hidden=flat;$('toggle').textContent=flat?'Try 3D':'Use 2D'
+ if(flat||loading)return
+ loading=true
+ try{
+  scene??=(await import('./hall.js')).hall($('hall'))
+  scene(s,left(),price)
+ }catch{flat=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
+ finally{loading=false}
+}
+$('toggle').onclick=()=>{flat=!flat;localStorage.arenaFlat=flat?'yes':'no';loadHall()}
+if(code){
+ $('home').hidden=true;$('access').hidden=false;$('inviteCode').textContent='Room '+code
+ if(token)recover(token)
+}else{
+ for(const k of Object.keys(localStorage).filter(k=>k.startsWith(key))){
+  const id=k.slice(key.length)
+  if(!/^[A-F0-9]{18}$/.test(id))continue
+  const a=document.createElement('a');a.href='/auction/'+id;a.textContent='↗ '+localStorage.getItem('arenaTitle:'+id)
+  $('saved').append(a)
+ }
+}

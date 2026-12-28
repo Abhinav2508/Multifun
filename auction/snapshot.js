@@ -1,0 +1,13 @@
+module.exports=async ({q,r,g,me,teams,ms,cfg},from)=>{
+ // Settled lots are immutable. Reconnects default to a complete snapshot.
+ const offset=Number.isInteger(from)&&from>=0&&from<=g.pos+1?from:0
+ const [lot]=await q('SELECT profile FROM aa_lots l JOIN aa_players p ON p.id=l.player WHERE room=$1 AND pos=$2',r.id,g.pos)
+ const history=await q(`SELECT pos,profile,result,team,amount,
+ (SELECT count(*)::int FROM aa_bids b WHERE b.room=l.room AND b.pos=l.pos) AS count
+ FROM aa_lots l JOIN aa_players p ON p.id=l.player LEFT JOIN aa_purchases USING(room,pos)
+ WHERE l.room=$1 AND l.pos >= $2 AND result IS NOT NULL ORDER BY pos`,r.id,offset)
+ const bids=await q('SELECT bidder,amount,at_ms FROM aa_bids WHERE room=$1 AND pos=$2 ORDER BY amount DESC',r.id,g.pos)
+ const publicTeams=teams.map(({id,name,number,color,purse,ready,seen})=>({id,name,number,color,purse,ready,online:ms-seen<30000}))
+ return {offset,id:r.id,code:r.code,title:r.title,host:r.host,status:r.status,settings:cfg,version:r.version,
+  progress:g,now:ms,due:Number(r.due),me:me.id,objective:me.objective,teams:publicTeams,history,bids,player:g.phase==='MYSTERY'?null:lot?.profile}
+}

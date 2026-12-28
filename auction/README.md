@@ -1,0 +1,35 @@
+# Auction Arena
+
+## Set up
+
+1. Run `npm ci` in the repository root on Node 20 or newer.
+2. Supply a PostgreSQL connection string in the server environment as `DATABASE_URL`. Keep it out of Git. Use a dedicated database, a restricted database user and backups. There is no automatic .env loader.
+3. Run `npm run auction:migrate` once before starting auctions. This creates eight aa_ tables and indexes in the default schema and inserts missing player IDs. It does not replace existing profiles or delete rooms. Use new IDs for a new season. Repeating the command is safe. No schema changes happen at server startup.
+4. Run `npm start`. Open /auction on the same origin. Other games work without a database. Use HTTPS outside local testing.
+
+On Render use one Node web service and a persistent PostgreSQL database in the same account and region. Set DATABASE_URL to its internal connection string. Build with `npm ci && npm test`. Run the migration as a pre-deploy command where available, or once from a trusted environment with database access before launch. Start with `npm start`. Use an always-on service if auctions must keep moving while nobody is connected. Check /auction with two accounts on staging before publishing.
+
+## Playing
+
+- Choose 2–10 teams. All seats must be ready. Every team has a number and a colour. The default purse is ₹100 crore. Prices are integer lakhs in storage. Player selection always respects official order.
+- Raise the paddle by tapping BID or pressing Space outside form controls. Accepted bids are binding. The high bidder cannot bid again until outbid. Under the room row lock, the server checks the version, lot, price, purse and deadline. A unique request ID protects against retries. The purchase and purse debit commit in one transaction.
+- A lot stays on screen for four seconds after settlement. Market crash halves the step for one lot, rounded up to whole lakhs. Mystery mode hides every fifth presentation for four seconds. An ordered pool can still be inferred from the public shortlist.
+- Pause before a break. By default the server auto-pauses after 30 seconds without host contact. An earlier deadline still settles. The host can transfer control in the lobby or while paused to a connected team. End settles an open lot and finishes immediately. Unpresented players remain unauctioned.
+- The same room URL opens the saved auction. Save your recovery key separately. Only its hash is stored on the server. Browser storage contains team credentials and titles, never authoritative game state. Without a valid key or the original browser there is no automatic identity recovery.
+- Live clients receive version notifications over a streaming POST and fetch their private snapshot, with a six-second fallback heartbeat. Ledger updates append newly settled lots. PostgreSQL stores settings, position, deadline, participants, teams, objectives, lots, bids, events and purchases. Squads and objective progress derive from purchases. Only a team's owner sees its objective. Objectives are challenges without bonus points.
+- Strength is a game estimate. Each player earns 5 points plus one per 20 recorded appearances up to 5 extra, with fractional credit. Missing appearances add no credit. The strongest 4 batters, 4 bowlers, 2 all-rounders and 1 wicketkeeper contribute up to 90 total after scaling. Each represented role adds 2.5. Purse breaks strength ties.
+
+## Data provenance
+
+The original announcement lists 350 players. The linked PDF now runs through 369. The import uses serials 1–350, ending with Parikshit Valsangkar, excluding the 19 additions. It retains the printed ages, set numbers, roles, country and reserve price. These rows count 238 Indian players versus 240 in the announcement. No country was altered to force agreement.
+
+- https://www.iplt20.com/news/article/tata-ipl-2026-player-auction-list-announced
+- https://www.iplt20.com/cms/files/jot2qw8s50z1/6I7aEzrceYYpeUVi2qZm3/ce1814c9d6d5b2a8e112f45202804884/TATA-IPL-2026-Auction-List-8.12.25.pdf
+- https://indianexpress.com/article/sports/cricket/ipl-auction-2026-who-are-the-19-players-added-to-350-man-shortlist-including-a-malaysian-cricketer-10422885/
+- https://www.iplt20.com/auction/2026
+
+The 77 historical sales match by normalized name and country. Unverified outcomes are null, including players who may never have come up for bidding. Historical sales do not affect game assignments. Initials substitute for player photographs.
+
+## Tests
+
+Run `npm test` for regressions and data validation. For `npm run test:auction`, set AUCTION_TEST_URL to a dedicated disposable PostgreSQL database on localhost. Leave port 46218 available. Do not run another scheduler against the test database. The tests install tables and fixtures, kill and restart Node processes, simulate an hour of absence, accelerate deadlines through 350 lots, and delete their own rooms and fixture IDs. The 350 player profiles remain. These tests do not simulate six hours of continuous traffic.

@@ -7,7 +7,7 @@
 #practice{background:#b49afb;color:#191328}
 #practice:hover{background:#c9b5ff}
 #board{min-width:0}button,p,h2{overflow-wrap:anywhere}
-#tools{display:flex;align-items:center;gap:14px}
+#tools{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 #clock:empty{display:none}
 #side h2{margin-bottom:6px}#side p{margin-top:0}
 @media(max-height:800px){header{margin-bottom:20px}h1{font-size:62px;margin:15px 0}footer{margin:18px 0}}
@@ -120,6 +120,7 @@ function home(){
  el('code').value=location.hash.slice(1,7)
  el('side').innerHTML='<small>How to play</small><h2>01 &nbsp; Invent</h2><p>Everyone gets the same question and 45 seconds to write a fake answer.</p><h2>02 &nbsp; Vote</h2><p>Pick the truth from the shuffled list in 25 seconds.</p><h2>03 &nbsp; Reveal</h2><p>Find out who fooled whom. Highest score wins.</p>'
  gamePicker()
+ el('tools').insertAdjacentHTML('beforeend','<a style="font-size:14px;color:#c7fa67" href="/auction">Auction Arena</a>')
 }
 async function send(action,value,expected=game?.rev){
  if(expected!==game?.rev)return

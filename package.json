@@ -9,6 +9,12 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js && node practice.test.js && node sketch.test.js && node live.test.js && node drawing.test.js && node bots.test.js && node bluff.test.js"
+    "test": "node test.js && node practice.test.js && node sketch.test.js && node live.test.js && node drawing.test.js && node bots.test.js && node bluff.test.js && node auction/migrate.js --check",
+    "auction:migrate": "node auction/migrate.js",
+    "test:auction": "node auction/integration.test.js && node auction/season.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "three": "^0.188.0"
   }
 }

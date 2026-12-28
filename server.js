@@ -139,8 +139,10 @@ setInterval(()=>{
  if(guessed||before!==r.rev||head!==r.people[0]||count!==r.people.length)live.broadcast(r)
  }
 },500).unref()
+const arena=require('./auction/http')
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
+ if(/^\/auction(?:[/?]|$)/.test(req.url))return arena(req,res)
  if(req.method==='GET'&&['/sketch-ui.js','/drawing.js','/bluff-ui.js','/bluff.css'].includes(req.url)){res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');return res.end(fs.readFileSync(__dirname+req.url))}
  if(req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(__dirname+'/index.html'))}
  res.setHeader('Content-Type','application/json')

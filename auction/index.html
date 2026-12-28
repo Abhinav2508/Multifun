@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auction Arena · Multifun</title><link rel="stylesheet" href="/auction/arena.css"></head>
+<body>
+<header><a href="/">← Multifun</a><strong>AUCTION <i>ARENA</i></strong><small id="network">Cricket • 2026</small></header>
+<div id="notice" role="status"></div>
+<main id="home">
+<section class="hero"><small>Multifun / Cricket club</small><h1>Auction<br><i>Arena.</i></h1>
+<p>One purse. 350 players. Raise your paddle against up to nine friends to build your franchise.</p>
+<button id="create">Create auction →</button>
+<form id="join"><label>Invitation link or room code<input name="room" required placeholder="Paste your invite"></label><button class="alt">Join auction</button></form>
+<div id="saved"></div></section>
+<section id="setup" hidden><h2>Set the ground rules</h2>
+<form id="configure">
+<label>Auction name<input name="title" required minlength="2" maxlength="32" value="Premier League"></label>
+<div class="grid">
+<label>Teams<input name="capacity" type="number" min="2" max="10" value="2" required></label>
+<label>Purse (₹ crore)<input name="budget" type="number" min="5" max="500" step=".01" required value="100"></label>
+<label>Seconds per lot<input name="seconds" type="number" min="5" max="180" value="50" required></label>
+<label>Increment (₹ lakh)<input name="step" type="number" min="1" max="500" value="50" required></label></div>
+<label>Player pool<select id="pool"><option value="all">Full shortlist · 350</option><option value="custom">Select individual players</option></select></label>
+<div id="picker" hidden><input type="search" placeholder="Search player, country, role or set" id="find"><div id="list"></div><b id="total"></b></div>
+<label><input name="reset" type="checkbox" checked> Reset timer on accepted bids</label>
+<label><input name="autopause" type="checkbox" checked> Pause after host is away for 30s</label>
+<label><input name="mystery" type="checkbox"> Mystery reveal every fifth lot</label>
+<label><input name="market" type="checkbox"> Allow market crash events</label>
+<div id="owner"></div><button>Create room →</button></form></section>
+</main>
+<section id="access" hidden><small id="inviteCode"></small><h2>Claim your seat</h2>
+<form id="enter"><div id="guest"></div><button>Join lobby</button></form>
+<form id="recover"><label>Already on a team? Enter your private recovery key<input type="password" name="key" autocomplete="off" required></label><button class="alt">Reconnect</button></form></section>
+<div hidden id="room">
+<div class="row"><h2 id="title"></h2><div><button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button> <a href="/auction">Exit</a></div></div>
+<div id="lobby"></div>
+<main id="play" hidden><section class="stage">
+<div class="row"><small id="status"></small><button class="alt" id="toggle">Use 2D</button></div>
+<canvas hidden id="hall" aria-label="Auction hall"></canvas>
+<div class="row"><div id="leader"></div><strong id="timer"></strong></div>
+<button id="bid"></button><div id="profile"></div><div id="tape"></div></section>
+<aside><section id="mine"></section><section id="teams"></section></aside></main>
+<section id="controls"></section>
+<section id="results" hidden></section>
+<section id="stats" hidden><h2>Franchise desk</h2><select id="squad" aria-label="Team"></select><div id="detail"></div>
+<details><summary>How strength works</summary>Game rating, not an official statistic. Each player contributes 5 points plus up to 5 based on listed IPL and international appearances (one point per 20, capped at 100 appearances). Count the strongest 4 batters, 4 bowlers, 2 all-rounders and 1 keeper. Scale the sum to 90, then add 2.5 per role represented. Highest strength wins, with remaining purse breaking ties.</details>
+<h2>Sale ledger</h2><div class="filters"><select aria-label="Result" id="result"><option value="">All outcomes</option><option>SOLD</option><option>UNSOLD</option></select><select id="team" aria-label="Buyer"></select>
+<select id="role" aria-label="Role"><option value="">All roles</option><option>BATTER</option><option>ALL-ROUNDER</option><option>BOWLER</option><option>WICKETKEEPER</option></select>
+<input id="min" type="number" min="0" placeholder="Min ₹ lakh"><input id="max" type="number" min="0" placeholder="Max ₹ lakh"></div>
+<div id="history"></div></section></div>
+<script type="module" src="/auction/ui.js"></script></body></html>
