@@ -14,7 +14,7 @@ assert.ok((await call(a,'vote','fakeA')).error)
 await call(a,'vote',a.options.find(x=>!x.startsWith('fake')))
 for(const p of [b,c])await call(await call(p,'poll'),'vote','fakeA')
 a=await call(a,'poll')
-assert.equal(a.people[0].score,n*400)
+assert.equal(a.people[0].score,n*1000)
 a=await call(a,'next')
 }
 assert.equal(a.state,'finish')

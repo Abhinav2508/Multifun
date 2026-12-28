@@ -5,75 +5,21 @@ const {levels}=require('./bot')
 
 const live=require('./live')
 const rooms=new Map()
-const deck=[
-['Cricket','What nickname did Rahul Dravid earn for his defence?','The Wall'],
-['Cinema','In 3 Idiots, what is the nickname of the college director?','Virus'],
-['Wildlife','Which animal produces cube-shaped droppings?','Wombat'],
-['Food','Which nut grows outside a fruit called an apple?','Cashew'],
-['Space','Which planet takes longer to rotate once than to orbit the Sun and spins backwards?','Venus'],
-['Words','What is the dot over a lowercase i called?','Tittle'],
-['Cricket','Who was the first batter to score a century in the IPL?','Brendon McCullum'],
-['Cinema','What is the name of the village in Sholay?','Ramgarh'],
-['Wildlife','What colour is octopus blood when oxygenated?','Blue'],
-['Tech','What was the original name of Java before it was renamed?','Oak'],
-['India','Which Indian state is home to the floating national park Keibul Lamjao?','Manipur'],
-['Words','What is the plastic or metal tip of a shoelace called?','Aglet'],
-['Food','Which spice comes from the stigmas of a crocus flower?','Saffron'],
-['Space','What is the largest moon of Saturn?','Titan'],
-['Tech','What was Google’s early search engine prototype called?','BackRub']]
-const decoys=[
- ['The Rock','The Anchor','Mr Reliable','The Shield'],
- ['Vector','Professor X','Circuit','Viper'],
- ['Platypus','Capybara','Koala','Pangolin'],
- ['Pistachio','Almond','Macadamia','Walnut'],
- ['Uranus','Mercury','Neptune','Mars'],
- ['Pip','Dottel','Finial','Apex'],
- ['Chris Gayle','Suresh Raina','Adam Gilchrist','Virender Sehwag'],
- ['Rampur','Devgarh','Chandanpur','Shivgarh'],
- ['Purple','Green','Red','Clear'],
- ['Pine','Cedar','Maple','Birch'],
- ['Meghalaya','Assam','Mizoram','Tripura'],
- ['Ferrule','Eyelet','Grommet','Tippet'],
- ['Cardamom','Star anise','Clove','Nutmeg'],
- ['Europa','Ganymede','Rhea','Triton'],
- ['PageFind','WebCrawler','SearchNet','LinkLab']
-]
-function shuffle(a){for(let i=a.length-1;i;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const bluff=require('./bluff')
 function check(ok,msg='That action is no longer available.'){if(!ok)throw Error(msg)}
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu,'')
 function phase(r,state,seconds=0){
  r.state=state;r.rev=randomUUID();r.end=seconds?Date.now()+seconds*1000:0
 }
-function round(r){
- r.n++;r.q=r.deck.pop();r.options=[]
- for(const p of r.people)Object.assign(p,{answer:'',vote:'',gain:0})
- if(r.practice){
-  const fakes=shuffle([...decoys[deck.indexOf(r.q)]])
-  for(const p of r.people)if(p.bot)p.answer=fakes.pop()
- }
- phase(r,'write',45)
-}
 function advance(r){
  if(r.mode==='sketch')return sketch.advance(r)
- if(r.state==='write'){
-  r.options=shuffle([r.q[2],...r.people.map(p=>p.answer).filter(Boolean)])
-  phase(r,'vote',25)
-  for(const p of r.people)if(p.bot){
-   const choices=r.options.filter(a=>a!==p.answer)
-   p.vote=choices[randomInt(choices.length)]
-  }
-  if(r.options.length===1)advance(r)
- }else if(r.state==='vote'){
-  for(const p of r.people){
-   if(p.vote===r.q[2])p.gain+=200
-   if(p.answer)p.gain+=100*r.people.filter(v=>v.vote===p.answer).length
-   p.score+=p.gain
-  }
-  phase(r,'reveal',r.practice?0:12)
- }else if(r.state==='reveal'){
-  if(r.n===5)phase(r,'finish')
-  else round(r)
- }
+ bluff.advance(r,phase)
+}
+function remove(r,p){
+ r.people=r.people.filter(x=>x!==p)
+ if(!promote(r)||r.practice)rooms.delete(r.code)
+ else if(r.mode==='sketch')sketch.leave(r,p)
+ else bluff.leave(r,phase)
 }
 function addBot(r){
  check(r.people.filter(p=>p.bot).length<5&&r.people.length<12,'Maximum 5 bots and 12 total players.')
@@ -96,10 +42,10 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
   }
   check(r,'Room not found. Check the code.')
   check(!r.practice,'Practice room. Create a private room for multiplayer.')
-  const watching=r.mode==='sketch'&&['choose','draw','show'].includes(r.state)
+  const watching=r.mode==='sketch'?['choose','draw','show'].includes(r.state):['write','vote','reveal'].includes(r.state)
   check(r.state==='lobby'||watching,'Match underway. Join in the next lobby.')
   check(r.people.length<12,'Room full.')
-  check(!r.people.some(p=>norm(p.name)===norm(s)),'Name taken.')
+  check(!r.people.some(p=>norm(p.name)===norm(s))&&!(watching&&r.mode==='bluff'&&r.participants.some(p=>norm(p.name)===norm(s))),'Name taken.')
   token=randomUUID();r.people.push({name:s,token,score:0,watching})
   if(action==='solo'){r.mode='sketch';addBot(r)}
   if(action==='practice'){
@@ -108,7 +54,7 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
     r.people.push({name,bot:true,token:randomUUID(),score:0})
    }
    if(r.mode==='sketch')sketch.start(r)
-   else{r.deck=shuffle([...deck]);round(r)}
+   else bluff.start(r,phase)
   }
  }
  const p=r?.people.find(x=>x.token===token)
@@ -120,10 +66,7 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
  if(!['create','solo','practice','join','poll'].includes(action)){
   check(rev===r.rev)
   if(action==='leave'){
-   r.people=r.people.filter(x=>x!==p)
-   if(!promote(r)||r.practice)rooms.delete(code)
-   else if(r.mode==='sketch')sketch.leave(r,p)
-   else if(r.people.length<3)phase(r,'lobby')
+   remove(r,p)
    return {}
   }
   if(['addBot','removeBot','botCount','difficulty'].includes(action)){
@@ -145,7 +88,7 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
    r.people=r.people.filter(x=>!x.bot);r.bots=[]
    r.mode=r.mode==='sketch'?'bluff':'sketch';phase(r,'lobby')
   }else if(action==='back'){
-   check(host&&r.state==='finish'&&!r.practice);phase(r,'lobby');r.people.forEach(x=>{x.score=0;x.watching=false})
+   check(host&&r.state==='finish'&&!r.practice);phase(r,'lobby');r.people.forEach(x=>{x.score=0;x.watching=false;if(r.mode==='bluff')bluff.reset(x)})
   }else if(r.mode==='sketch'){
    if(action==='start'){
     check(host&&['lobby','finish'].includes(r.state)&&r.people.length>=2)
@@ -156,27 +99,24 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
     }
     sketch.action(r,p,action,value,norm)
    }
-  }else if(action==='start'){
-   check(host&&['lobby','finish'].includes(r.state)&&r.people.length>=3)
-   r.deck=shuffle([...deck]);r.n=0;r.people.forEach(x=>x.score=0);round(r)
-  }else if(action==='answer'){
-   check(r.state==='write'&&!p.answer)
-   check(norm(s)&&s.length<=70,'Use 1–70 characters including a letter or number.')
-   check(![r.q[2],...r.people.map(x=>x.answer)].some(a=>norm(a)===norm(s)),'Already in the mix. Try another bluff.')
-   p.answer=s
-   if(r.people.every(x=>x.answer))advance(r)
-  }else if(action==='vote'){
-   check(r.state==='vote'&&!p.vote&&r.options.includes(s)&&p.answer!==s)
-   p.vote=s;if(r.people.every(x=>x.vote))advance(r)
-  }else if(action==='next'){check(host&&r.state==='reveal');advance(r)}
-  else check(false)
+  }else bluff.action(r,p,host,action,value,phase)
  }
- const show=r.state==='reveal'
- return {code,token,host,difficulty:r.mode==='sketch'?r.difficulty||'normal':undefined,invite:r.state==='lobby'&&r.mode==='sketch'?live.invite(code):undefined,mode:r.mode,...(r.mode==='sketch'?sketch.view(r,p,cursor,epoch):{}),practice:!!r.practice,rev:r.rev,state:r.state,n:r.n,time:r.end?Math.ceil((r.end-Date.now())/1000):null,
- question:r.mode==='bluff'?r.q?.slice(0,2):undefined,me:p.name,answer:p.answer,vote:p.vote,
- options:r.state==='vote'?r.options:undefined,
- results:show?r.options.map(a=>({a,trueAnswer:a===r.q[2],by:r.people.find(x=>x.answer===a)?.name,voters:r.people.filter(x=>x.vote===a).map(x=>x.name)})):undefined,
- people:r.people.map(x=>({name:x.name,bot:!!x.bot,watching:!!x.watching,score:x.score,gain:x.gain,solved:r.state==='draw'&&!!x.solved,ready:!!(r.state==='write'?x.answer:r.state==='vote'?x.vote:false)}))}
+ const isSketch=r.mode==='sketch'
+ return {
+  code,token,me:p.name,host,mode:r.mode,practice:!!r.practice,
+  difficulty:isSketch?r.difficulty||'normal':undefined,
+  invite:isSketch&&r.state==='lobby'?live.invite(code):undefined,
+  ...(isSketch?sketch.view(r,p,cursor,epoch):bluff.view(r,p)),
+  rev:r.rev,state:r.state,n:r.n,time:r.end?Math.ceil((r.end-Date.now())/1000):null,
+  people:r.people.map(x=>({
+   name:x.name,bot:!!x.bot,watching:!!x.watching,score:x.score,gain:x.gain,
+   solved:r.state==='draw'&&!!x.solved,ready:!!(r.state==='write'?x.answer:r.state==='vote'?x.vote:false),
+   ...(!isSketch?{
+    correct:x.correct||0,bluffs:x.bluffs||0,fooled:x.fooled||0,
+    breakdown:r.state==='reveal'?x.breakdown:undefined,away:!x.bot&&Date.now()-x.seen>12000
+   }:{})
+  }))
+ }
 }
 setInterval(()=>{
  for(const [code,r] of rooms){
@@ -185,10 +125,13 @@ setInterval(()=>{
  if(!r.practice&&r.mode==='sketch'&&r.state!=='lobby'){
   for(const p of [...r.people])if(!p.bot&&Date.now()-p.seen>60000){r.people=r.people.filter(x=>x!==p);sketch.leave(r,p)}
  }
+ if(!r.practice&&r.mode==='bluff'&&r.state!=='lobby'){
+  for(const p of [...r.people])if(Date.now()-p.seen>60000)remove(r,p)
+ }
  if(r.state==='lobby')r.people=r.people.filter(x=>x.bot||Date.now()-x.seen<90000)
  if(!promote(r)){rooms.delete(code);continue}
  if(Date.now()-r.people[0].seen>20000){
- const i=r.people.findIndex(x=>Date.now()-x.seen<5000)
+ const i=r.people.findIndex(x=>(r.mode==='sketch'||!x.watching)&&Date.now()-x.seen<5000)
  if(i>0)r.people.unshift(...r.people.splice(i,1))
  }
  if(r.end&&Date.now()>=r.end)advance(r)
@@ -198,7 +141,7 @@ setInterval(()=>{
 },500).unref()
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
- if(req.method==='GET'&&['/sketch-ui.js','/drawing.js'].includes(req.url)){res.setHeader('Content-Type','text/javascript; charset=utf-8');return res.end(fs.readFileSync(__dirname+req.url))}
+ if(req.method==='GET'&&['/sketch-ui.js','/drawing.js','/bluff-ui.js','/bluff.css'].includes(req.url)){res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');return res.end(fs.readFileSync(__dirname+req.url))}
  if(req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(__dirname+'/index.html'))}
  res.setHeader('Content-Type','application/json')
  try{

@@ -1,6 +1,11 @@
 const fs=require('node:fs')
 let html=fs.readFileSync('index.html','utf8')
+const inline=name=>fs.readFileSync(name,'utf8').split('module.exports=')[0]
+html=html.replace('<link rel="stylesheet" href="/bluff.css">',()=>'<style>'+inline('bluff.css')+'</style>')
+ .replace('<script src="/bluff-ui.js"></script>','')
+ .replace('const el=id',()=>inline('bluff-ui.js')+'\nconst el=id')
 const game=fs.readFileSync('server.js','utf8').split('const rooms=new Map()')[1].split('setInterval(')[0]
+ .replace("const bluff=require('./bluff')",()=>inline('questions.js')+'\nconst bluff=(()=>{'+inline('bluff.js').split("const defaults=")[1].replace(/^/,'const defaults=')+'\nreturn {start,advance,action,view,leave,reset}})()')
 const offline=`
 const offlineGame=(()=>{
  const rooms=new Map()
@@ -29,4 +34,4 @@ html=html.replace('<script src="/drawing.js"></script>', '').replace("if(mode!==
 .replace("sessionStorage.removeItem('matchData');","")
 new Function(html.split('<script>')[1].split('</script>')[0])
 if(html.includes("el('code')")||!html.includes('Practice with 2 bots'))throw Error('Offline build failed')
-fs.writeFileSync('Practice.html',html)
+fs.writeFileSync('Practice.html',html.replace(/[ \t]+$/gm,''))

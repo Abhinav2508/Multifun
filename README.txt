@@ -5,9 +5,12 @@ One player picks a word and draws for 75 seconds. Everyone else guesses from the
 Choose Play with bots or use the Bots selector in the lobby. The host can set 0 to 5 bots, up to 12 total players, and choose Easy, Normal or Hard for the room. Each bot uses a distinct drawing style and guess schedule. Bot rooms use 33 drawing templates, while human rooms use the full deck.
 Use Pencil, Eraser or Bucket, or pick an outline or solid shape under Shapes. Drag from the center for a circle. Shapes preview locally until release. Choose a swatch or custom color and brush size. On narrow screens swipe the palette for more colors. Bucket fills connected regions. White space touching the page edge is protected against accidental flooding.
 Players joining Sketch Sprint during a match watch until the next game. Refreshing an existing tab restores its current drawing and player session.
-Bluff Battle needs three people, or select Practice with 2 bots. Practice.html is a standalone Bluff Battle demo.
+Bluff Battle needs three people, or select Practice with 2 bots. Practice.html is a standalone Bluff Battle demo. Rebuild it with node build-practice.js after game changes. It embeds its own local deck and is never served by the multiplayer server.
+The host chooses topics, difficulty and optional powers before a five-round match. Questions do not repeat in a match. A single topic at a single difficulty has five prompts, so rematches can reuse them. Sources are recorded in questions.js.
+Write for 45 seconds, then vote for 25 seconds. A correct vote earns 500 points. Each person fooled earns 250, plus a flat 250 bonus for fooling at least three. Each power can be used once per match. Arm Double Trouble before submitting to double your next successful bluff including the bonus. Hint and Eliminate only affect your own ballot.
+Late arrivals watch until the rematch. Reopen the same tab within 60 seconds to reconnect. Submitted cards and votes survive a departure for that round. With fewer than two active players, the room returns to the lobby.
 Windows Firewall or Wi-Fi isolation may prevent other devices joining. Use a trusted network. Rooms are held in memory until the server stops or the room expires.
-Node.js 20+, no npm install. Run node server.js to start without a browser. Run npm test for all six test suites.
+Node.js 20+, no npm install. Run node server.js to start without a browser. Run npm test for all seven test suites.
 
 Render deployment
 Use a single Node web service from the repository root on main. Set the build

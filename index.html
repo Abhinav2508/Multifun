@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SquadClash • Bluff Battle</title>
+<title>Multifun</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;padding:24px;max-width:960px;background:radial-gradient(ellipse at 15% 0,#362352,transparent 65%),#11101a;color:#f8f4ff;font:16px/1.5 system-ui;min-height:100vh}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-size:21px;font-weight:900;letter-spacing:-1px;margin-bottom:7vh}b,small{color:#c7fa67}small{font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}main{display:grid;grid-template-columns:1.65fr 1fr;gap:24px;align-items:start}section,aside,article{background:#201e30;border:1px solid #ffffff18;padding:26px;border-radius:24px}section{background:linear-gradient(145deg,#302943,#1f1d2e)}article{padding:14px;margin-top:10px;border-radius:14px}h1{font-size:clamp(54px,8vw,92px);letter-spacing:-.07em;line-height:.94;margin:24px 0}h2{line-height:1.2;letter-spacing:-.6px}em{color:#ba9bff}p,footer{color:#c3bed4}button,input{font:inherit;border-radius:13px;padding:13px 16px;width:100%;margin-top:10px;border:1px solid #ffffff25;background:#141320;color:white}button{cursor:pointer;font-weight:750;background:#c7fa67;color:#181421}button:hover{filter:brightness(1.1);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:default}.alt{background:#453666;color:white}.mini{width:auto;margin:0;font-size:14px;padding:8px 12px}.player{padding:13px 0;border-bottom:1px solid #ffffff15}.truth{border-color:#c7fa67}#notice{color:#ffb398;min-height:28px}footer{margin:32px 0;font-size:14px}strong,article{overflow-wrap:anywhere}#clock{font-variant-numeric:tabular-nums;color:#c7fa67} @media(max-width:680px){main{grid-template-columns:1fr}body{padding:16px}header{margin-bottom:26px}section,aside{padding:20px}}
 
@@ -104,11 +104,13 @@ h1.code{font-size:clamp(32px,8vw,72px);letter-spacing:0}
  .drawing-tools{gap:9px}
 }
 </style>
+<link rel="stylesheet" href="/bluff.css">
 <header><span><b>ϟ</b> SquadClash</span><div id="tools"></div></header>
 <div id="notice" role="alert"></div><main><section id="board"></section><aside id="side"></aside></main>
-<footer>BLUFF BATTLE &nbsp; / &nbsp; 3–12 players &nbsp; · &nbsp; 5 rounds &nbsp; · &nbsp; +200 for the truth &nbsp; · &nbsp; +100 per friend fooled</footer>
+<footer>BLUFF BATTLE &nbsp; / &nbsp; 3–12 players &nbsp; · &nbsp; 5 rounds &nbsp; · &nbsp; +500 for the truth &nbsp; · &nbsp; +250 per friend fooled</footer>
 <script src="/drawing.js"></script>
 <script src="/sketch-ui.js"></script>
+<script src="/bluff-ui.js"></script>
 <script>
 const el=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let game=JSON.parse(sessionStorage.matchData||'null'),last='',busy=false
@@ -141,24 +143,7 @@ function render(g){
  if(mode!=='sketch')disconnect()
  if(mode==='sketch')return renderSketch(g)
  document.body.classList.remove('playing')
- const {people,host,state,n,question,answer,vote}=g
- const ranked=[...people].sort((a,b)=>b.score-a.score)
- el('side').innerHTML='<small>'+(g.practice?'Practice · 2 bots':'Squad · '+people.length+'/12')+'</small>'+ranked.map(p=>'<div class="line player"><strong>'+(p===people[0]?'♛ ':'')+esc(p.name)+(p.bot?' (bot)':g.me===p.name?' (you)':'')+'</strong><span>'+(p.ready?'✓ ':'')+(state==='reveal'&&p.gain?'<b>+'+p.gain+'</b> ':'')+p.score+'</span></div>').join('')
- const key=JSON.stringify([g.rev,host,people.length,answer,vote])
- if(key!==last){
- last=key
- el('tools').innerHTML='<small>'+(g.practice?'Practice':g.code)+'</small> <button class="mini alt" onclick="send(\'leave\')">Leave</button>'
- let html='<div class="line"><small>Round '+n+' / 5 · '+question?.[0]+'</small><strong id="clock"></strong></div><h2>'+esc(question?.[1])+'</h2>'
- const btn=(a,t)=>'<button onclick="send(\''+a+'\')">'+t+'</button>'
- if(state==='lobby')html='<small>Bluff Battle / Private room</small><h1 style="font-size:clamp(40px,9vw,76px);letter-spacing:0">'+g.code+'</h1><p>Share this code with friends on the same server. The crown marks the host.</p>'+(host?(people.length>=3?btn('start','Start match →'):'<p>Waiting for '+(3-people.length)+' more to start…</p>'):'Waiting for the host…')
- if(state==='lobby'&&host)html+=btn('mode','Switch to Sketch Sprint')
- if(state==='write')html+=answer?'<b>Bluff locked in</b><p>'+esc(answer)+'</p>':'<form onsubmit="event.preventDefault();send(\'answer\',el(\'fake\').value)"><label for="fake">Write a believable fake answer</label><input required maxlength="70" id="fake" autocomplete="off"><button>Lock in bluff</button></form>'
- if(state==='vote')html+=vote?'<b>Vote locked in</b><p>'+esc(vote)+'</p>':'Pick the real answer'+g.options.map((a,i)=>'<button class="alt" '+(answer===a?'disabled':'')+' onclick="send(\'vote\',game.options['+i+'])">'+esc(a)+(answer===a?' · Yours':'')+'</button>').join('')
- if(state==='reveal')html+=g.results.map(o=>'<article class="'+(o.trueAnswer?'truth':'')+'"><small>'+(o.trueAnswer?'Truth':'Bluff · '+esc(o.by||'Left'))+'</small><br><strong>'+esc(o.a)+'</strong><br>Votes · '+esc(o.voters.join(', ')||'None')+'</article>').join('')+(host?btn('next',n===5?'See winner':'Next round →'):'')
- if(state==='finish')html='<small>Final standings · '+ranked[0].score+' points</small><h2>'+esc(ranked.filter(p=>p.score===ranked[0].score).map(p=>p.name).join(' & '))+' 🏆</h2>'+(host?btn('start','Play again')+(g.practice?btn('leave','Home'):btn('back','Return to lobby')):'Waiting for host…')
- el('board').innerHTML=html
- }
- if(el('clock'))el('clock').textContent=g.time==null?'':g.time+'s'
+ BluffUI.render(g)
 }
 if(game)send('poll');else home()
 let nextPoll=0

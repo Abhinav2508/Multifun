@@ -7,7 +7,7 @@ function theme(sketch){
  const footer=document.querySelector('footer')
  if(!bluffFooter)bluffFooter=footer.innerHTML
  footer.innerHTML=sketch?sketchFooter:bluffFooter
- document.title='SquadClash • '+(sketch?'Sketch Sprint':'Bluff Battle')
+ document.title='Multifun'
  document.body.classList.toggle('sketch',sketch)
 }
 function switchGame(next){
