@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multifun · Multiplayer games</title>
+<link rel="stylesheet" href="/site.css"><script defer src="/hub.js"></script>
+</head>
+<body class="hub">
+<header class="mast">
+ <a href="/" class="brand">Multifun</a>
+ <nav aria-label="Main">
+  <button data-dialog="help" class="help"><span aria-hidden="true">?</span> How to play</button>
+  <button data-dialog="join" class="join"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h6v18h-6M3 12h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg> Join room</button>
+ </nav>
+</header>
+<main>
+ <div class="intro">
+  <div class="eyebrow">Multiplayer arcade</div>
+  <h1>Pick your <em>game.</em></h1>
+  <p>Start a room, invite your friends, and play right in your browser.</p>
+ </div>
+ <div class="games">
+  <a class="cover aqua" href="/sketch" aria-labelledby="sketchTitle" aria-describedby="sketchInfo">
+   <div class="art"><img src="/sketch.svg" alt="" width="400" height="236"></div>
+   <div class="copy"><div class="kind">Draw &amp; guess</div>
+    <h2 id="sketchTitle">Sketch Sprint</h2>
+    <p id="sketchInfo">Race the clock to sketch a secret word while friends guess live.</p>
+    <div class="meta"><span>2–12 players</span> · Bots available</div>
+    <strong>Play Sketch Sprint <span aria-hidden="true">→</span></strong>
+   </div>
+  </a>
+  <a class="cover purple" href="/bluff" aria-labelledby="bluffTitle" aria-describedby="bluffInfo">
+   <div class="art"><img src="/bluff.svg" alt="" width="400" height="236"></div>
+   <div class="copy"><div class="kind">Trivia &amp; deception</div>
+    <h2 id="bluffTitle">Bluff Battle</h2>
+    <p id="bluffInfo">Invent a convincing lie, fool your friends, and vote for the truth.</p>
+    <div class="meta"><span>3–12 players</span> · Bot practice</div>
+    <strong>Play Bluff Battle <span aria-hidden="true">→</span></strong>
+   </div>
+  </a>
+  <a class="cover amber" href="/auction" aria-labelledby="auctionTitle" aria-describedby="auctionInfo">
+   <div class="art"><img src="/arena.svg" alt="" width="400" height="236"></div>
+   <div class="copy"><div class="kind">Cricket strategy</div>
+    <h2 id="auctionTitle">Auction Arena</h2>
+    <p id="auctionInfo">Outbid rival owners and build your dream cricket squad.</p>
+    <div class="meta"><span>2–10 players</span> · Save &amp; resume</div>
+    <strong>Play Auction Arena <span aria-hidden="true">→</span></strong>
+   </div>
+  </a>
+ </div>
+</main>
+<footer>Got an invite? <button data-dialog="join">Enter a room code →</button></footer>
+<dialog id="join" aria-labelledby="joinTitle">
+ <form method="dialog"><button aria-label="Close" class="close">×</button></form>
+ <h2 id="joinTitle">Join a room</h2>
+ <form id="roomForm">
+  <label for="room">Room code or invitation link</label>
+  <input id="room" autocomplete="off" autocapitalize="characters" required autofocus>
+  <div role="alert" id="error"></div><button class="join">Continue →</button>
+ </form>
+</dialog>
+<dialog id="help" aria-labelledby="helpTitle">
+ <form method="dialog"><button aria-label="Close" class="close">×</button></form>
+ <h2 id="helpTitle">How to play</h2>
+ <ol><li>Pick a game. For solo play, choose bots in Sketch Sprint or practice in Bluff Battle.</li>
+ <li>Create a room and share the invite or code. Friends can use <b>Join room</b> on this page.</li>
+ <li>When everyone is in, the host starts the match. In Auction Arena, each team must first mark itself ready.</li></ol>
+ <p>Home takes you back here. Use Leave to exit a match, or pause an auction before taking a break.</p>
+</dialog>
+</body></html>

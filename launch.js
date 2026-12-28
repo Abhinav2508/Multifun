@@ -9,7 +9,7 @@ server.on('error',async error=>{
  if(error.code==='EADDRINUSE'){
   try{
    const html=await (await fetch(url,{signal:AbortSignal.timeout(3000)})).text()
-   if(html.includes('sketch-ui.js'))return openGame()
+   if(html.includes('/hub.js')||html.includes('sketch-ui.js'))return openGame()
   }catch{}
  }
  console.error(error)

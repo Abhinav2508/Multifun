@@ -7,7 +7,7 @@
 #practice{background:#b49afb;color:#191328}
 #practice:hover{background:#c9b5ff}
 #board{min-width:0}button,p,h2{overflow-wrap:anywhere}
-#tools{display:flex;align-items:center;gap:14px}
+#tools{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 #clock:empty{display:none}
 #side h2{margin-bottom:6px}#side p{margin-top:0}
 @media(max-height:800px){header{margin-bottom:20px}h1{font-size:62px;margin:15px 0}footer{margin:18px 0}}
@@ -150,9 +150,12 @@ body:not(.sketch) aside{min-width:0}
  .react button{padding:7px}
 }
 </style>
-<header><span><b>ϟ</b> SquadClash</span><div id="tools"></div></header>
+
+<body class="game-page">
+<header>Multifun<div id="tools"></div></header>
 <div id="notice" role="alert"></div><main><section id="board"></section><aside id="side"></aside></main>
 <footer>BLUFF BATTLE &nbsp; / &nbsp; 1 player &nbsp; · &nbsp; 5 rounds &nbsp; · &nbsp; +500 for the truth &nbsp; · &nbsp; +250 per friend fooled</footer>
+
 
 
 
@@ -634,9 +637,9 @@ const BluffUI=(()=>{
 })()
 
 const el=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let mode="bluff",queue=[],activeStroke=null,cursor=0,epoch="";let game=JSON.parse(null||'null'),last='',busy=false
+let mode="bluff",queue=[],activeStroke=null,cursor=0,epoch="";let game=null,last='',busy=false
 function home(){
- game=null;last='';el('tools').innerHTML=''
+ game=null;last='';document.body.classList.add('start');el('tools').innerHTML=''
  el('board').innerHTML='<small>Offline practice / 1 player</small><h1>Bluff<br><em>Battle.</em></h1><p>Make up a convincing lie. Spot the real answer. See exactly who fell for yours.</p><input id="name" maxlength="20" placeholder="Your nickname" autocomplete="off" aria-label="Your nickname"><button id="practice" onclick="send(\'practice\',el(\'name\').value.trim()||\'Player\')">Practice with 2 bots</button>'
 
  el('side').innerHTML='<small>How to play</small><h2>01 &nbsp; Invent</h2><p>Everyone gets the same question and 45 seconds to write a fake answer.</p><h2>02 &nbsp; Vote</h2><p>Pick the truth from the shuffled list in 25 seconds.</p><h2>03 &nbsp; Reveal</h2><p>Find out who fooled whom. Highest score wins.</p>'
@@ -654,7 +657,8 @@ async function send(action,value,expected=game?.rev){
  if(action!=='poll'||x.rev!==rev||el('notice').textContent==='Connection lost. Retrying…')el('notice').textContent=''
  if(action==='leave'){history.replaceState(null,'',location.pathname);return home()}
  if(x.rev!==rev){queue=[];cursor=0;epoch=''}
- game=x;render(x)
+
+ game=x;document.body.classList.remove('start');render(x)
  }catch(e){if(['ink','undo','clear'].includes(action)){epoch='';cursor=0;queue=[];nextPoll=0}console.error(e);el('notice').textContent=game?'Connection lost. Retrying…':'Could not connect. Open the game through the server.'}
  finally{busy=false}
 }

@@ -1,4 +1,4 @@
-let mode='sketch',queue=[],epoch='',cursor=0,brush=0,size=9
+let mode=gameRoute.current,queue=[],epoch='',cursor=0,brush=0,size=9
 const palette=Drawing.palette
 const colors=['Ink','Violet','Blue','Teal','Green','Lime','Yellow','Orange','Red','Pink','Brown','White','Gray','Black']
 const sketchFooter='SKETCH SPRINT &nbsp; / &nbsp; 2–12 players &nbsp; · &nbsp; 2 turns each &nbsp; · &nbsp; 75 seconds per drawing'
@@ -7,16 +7,10 @@ function theme(sketch){
  const footer=document.querySelector('footer')
  if(!bluffFooter)bluffFooter=footer.innerHTML
  footer.innerHTML=sketch?sketchFooter:bluffFooter
- document.title='Multifun'
+ document.title=(sketch?'Sketch Sprint':'Bluff Battle')+' | Multifun'
  document.body.classList.toggle('sketch',sketch)
 }
-function switchGame(next){
- const name=el('name')?.value,code=el('code')?.value
- mode=next;home()
- if(name)el('name').value=name
- if(code)el('code').value=code
-}
-function gamePicker(){
+function setupGamePage(){
  disconnect()
  surface=null;preview=null;drag=null
  const sketch=mode==='sketch'
@@ -24,10 +18,10 @@ function gamePicker(){
  epoch='';cursor=0;queue=[]
  document.body.classList.remove('playing')
  el('notice').textContent=''
- el('tools').innerHTML=`<nav aria-label="Select game"><button class="mini" aria-pressed="${sketch}" onclick="switchGame('sketch')">Sketch Sprint</button><button class="mini" aria-pressed="${!sketch}" onclick="switchGame('bluff')">Bluff Battle</button></nav>`
+
  if(!sketch)return
  el('board').querySelector('small').textContent='Draw & guess   /   2–12 players'
- el('board').querySelector('h1').innerHTML=`Sketch<br><em>Sprint.</em><svg viewBox="0 0 160 152" aria-hidden="true"><g transform="rotate(10 80 76)" stroke="#171725" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><rect x="13" y="26" width="122" height="108" rx="15" fill="#c2f75c"/><rect x="8" y="18" width="122" height="108" rx="15" fill="#fffdf7"/><path d="M30 82L37 42 57 54 78 42 83 81 Q58 110 30 82Z" fill="#ffb446"/><path d="M45 66v3M67 66v3M51 79q5 7 11 0M36 75l-12 -4M36 81l-12 3M77 75l12-4M77 81l12 3" fill="none" stroke-width="3"/><path d="M39 109q14-9 26-2t26-3" stroke="#9164ea" fill="none"/><path d="M93 104l3-28 31-65 21 10-31 65z" fill="#ffc53d"/><path d="M96 76l21 10-24 18z" fill="#fff0bd"/><path d="M101 92l-8 12 2-15z"/><path d="M122 22l6-13q2-4 7-2l13 6q4 2 2 7l-7 13z" fill="#ff7298"/></g></svg>`
+ el('board').querySelector('h1').innerHTML=`Sketch<br><em>Sprint.</em>`
  el('practice').textContent='Play with bots'
  el('practice').onclick=()=>send('solo',el('name').value.trim()||'Player')
  el('board').querySelector('p').textContent='One player draws live. Everyone else guesses as each stroke appears. Play solo or add up to five bots to your room.'

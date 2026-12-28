@@ -105,22 +105,24 @@ h1.code{font-size:clamp(32px,8vw,72px);letter-spacing:0}
 }
 </style>
 <link rel="stylesheet" href="/bluff.css">
-<header><span><b>ϟ</b> SquadClash</span><div id="tools"></div></header>
+<link rel="stylesheet" href="/site.css">
+<body class="game-page">
+<header class="mast"><a class="home-link" href="/">← Home</a><a class="brand" href="/">Multifun</a><div id="tools"></div></header>
 <div id="notice" role="alert"></div><main><section id="board"></section><aside id="side"></aside></main>
 <footer>BLUFF BATTLE &nbsp; / &nbsp; 3–12 players &nbsp; · &nbsp; 5 rounds &nbsp; · &nbsp; +500 for the truth &nbsp; · &nbsp; +250 per friend fooled</footer>
+<script src="/game-route.js"></script>
 <script src="/drawing.js"></script>
 <script src="/sketch-ui.js"></script>
 <script src="/bluff-ui.js"></script>
 <script>
 const el=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let game=JSON.parse(sessionStorage.matchData||'null'),last='',busy=false
+let game=gameRoute.read(),last='',busy=false
 function home(){
- game=null;last='';sessionStorage.removeItem('matchData');el('tools').innerHTML=''
- el('board').innerHTML='<small>Party games &nbsp; / &nbsp; 01</small><h1>Bluff<br><em>Battle.</em></h1><p>Make up a convincing lie. Spot the real answer. See exactly who fell for yours.</p><input id="name" maxlength="20" placeholder="Your nickname" autocomplete="off" aria-label="Your nickname"><button onclick="send(\'create\',el(\'name\').value)">Create private room →</button><div style="display:flex;gap:8px"><input aria-label="Room code" id="code" maxlength="6" placeholder="Room code" style="text-transform:uppercase"><button class="alt" onclick="send(\'join\',el(\'name\').value)">Join room</button></div><button id="practice" onclick="send(\'practice\',el(\'name\').value.trim()||\'Player\')">Practice with 2 bots</button>'
+ game=null;last='';gameRoute.clear();document.body.classList.add('start');el('tools').innerHTML=''
+ el('board').innerHTML='<small>Trivia &amp; deception &nbsp; / &nbsp; 3-12 players</small><h1>Bluff<br><em>Battle.</em></h1><p>Make up a convincing lie. Spot the real answer. See exactly who fell for yours.</p><input id="name" maxlength="20" placeholder="Your nickname" autocomplete="off" aria-label="Your nickname"><button onclick="send(\'create\',el(\'name\').value)">Create private room →</button><div style="display:flex;gap:8px"><input aria-label="Room code" id="code" maxlength="6" placeholder="Room code" style="text-transform:uppercase"><button class="alt" onclick="send(\'join\',el(\'name\').value)">Join room</button></div><button id="practice" onclick="send(\'practice\',el(\'name\').value.trim()||\'Player\')">Practice with 2 bots</button>'
  el('code').value=location.hash.slice(1,7)
  el('side').innerHTML='<small>How to play</small><h2>01 &nbsp; Invent</h2><p>Everyone gets the same question and 45 seconds to write a fake answer.</p><h2>02 &nbsp; Vote</h2><p>Pick the truth from the shuffled list in 25 seconds.</p><h2>03 &nbsp; Reveal</h2><p>Find out who fooled whom. Highest score wins.</p>'
- gamePicker()
- el('tools').insertAdjacentHTML('beforeend','<a style="font-size:14px;color:#c7fa67" href="/auction">Auction Arena</a>')
+ setupGamePage()
 }
 async function send(action,value,expected=game?.rev){
  if(expected!==game?.rev)return
@@ -135,7 +137,8 @@ async function send(action,value,expected=game?.rev){
  if(action!=='poll'||x.rev!==rev||el('notice').textContent==='Connection lost. Retrying…')el('notice').textContent=''
  if(action==='leave'){history.replaceState(null,'',location.pathname);return home()}
  if(x.rev!==rev){queue=[];cursor=0;epoch=''}
- game=x;sessionStorage.matchData=JSON.stringify({token:x.token,code:x.code});render(x)
+ if(!gameRoute.save(x))return
+ game=x;document.body.classList.remove('start');render(x)
  }catch(e){if(['ink','undo','clear'].includes(action)){epoch='';cursor=0;queue=[];nextPoll=0}console.error(e);el('notice').textContent=game?'Connection lost. Retrying…':'Could not connect. Open the game through the server.'}
  finally{busy=false}
 }

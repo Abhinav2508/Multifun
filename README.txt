@@ -1,5 +1,9 @@
-SquadClash - Live Sketch Sprint and Bluff Battle
+Multifun - Sketch Sprint, Bluff Battle and Auction Arena
 Double-click Play.cmd and leave the server window open. Open http://127.0.0.1:4176/
+Select a card on the home page or open /sketch, /bluff or /auction directly.
+Join room accepts a six-character room code, an auction code or a full invitation.
+Links in the original /#CODE format still open the current game for that room.
+Home returns to the hub. Use Leave to exit a room or pause an auction for a break.
 For Sketch Sprint choose Create private room and share the lobby link with friends on the same private Wi-Fi. Guests open the link, enter a nickname and click Join room. For testing on one laptop use a fresh tab for each player.
 One player picks a word and draws for 75 seconds. Everyone else guesses from the first stroke. No need to submit a drawing. Correct answers are hidden until the reveal. Fast guesses earn up to 200 points. Each correct guess earns the artist 50. Each player draws twice.
 Choose Play with bots or use the Bots selector in the lobby. The host can set 0 to 5 bots, up to 12 total players, and choose Easy, Normal or Hard for the room. Each bot uses a distinct drawing style and guess schedule. Bot rooms use 33 drawing templates, while human rooms use the full deck.

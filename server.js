@@ -140,11 +140,27 @@ setInterval(()=>{
  }
 },500).unref()
 const arena=require('./auction/http')
+const siteFiles=new Set(['/site.css','/hub.js','/game-route.js','/mark.svg','/sketch.svg','/bluff.svg','/arena.svg',
+ '/sketch-ui.js','/drawing.js','/bluff-ui.js','/bluff.css'])
+const mime={css:'text/css',js:'text/javascript',svg:'image/svg+xml'}
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  if(/^\/auction(?:[/?]|$)/.test(req.url))return arena(req,res)
- if(req.method==='GET'&&['/sketch-ui.js','/drawing.js','/bluff-ui.js','/bluff.css'].includes(req.url)){res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');return res.end(fs.readFileSync(__dirname+req.url))}
- if(req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(__dirname+'/index.html'))}
+ if(req.method==='GET'){
+  const path=req.url.split('?')[0]
+  const code=path.match(/^\/room\/([a-z0-9]{6})$/i)?.[1].toUpperCase()
+  if(code){
+   res.writeHead(302,{Location:'/'+(rooms.get(code)?.mode||'sketch')+'#'+code})
+   return res.end()
+  }
+  if(siteFiles.has(path)){
+   res.setHeader('Content-Type',mime[path.split('.').pop()]+'; charset=utf-8')
+   return res.end(fs.readFileSync(__dirname+path))
+  }
+  res.setHeader('Content-Type','text/html; charset=utf-8')
+  const game=/^\/(sketch|bluff)\/?$/.test(path)
+  return res.end(fs.readFileSync(__dirname+(game?'/index.html':'/hub.html')))
+ }
  res.setHeader('Content-Type','application/json')
  try{
  check(req.headers['content-type']==='application/json')
