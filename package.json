@@ -1,0 +1,14 @@
+{
+  "name": "multifun",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SquadClash multiplayer games including Bluff Battle and Sketch Sprint",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js && node practice.test.js && node sketch.test.js && node live.test.js"
+  }
+}

@@ -1,0 +1,304 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SquadClash • Bluff Battle</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px;max-width:960px;background:radial-gradient(ellipse at 15% 0,#362352,transparent 65%),#11101a;color:#f8f4ff;font:16px/1.5 system-ui;min-height:100vh}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-size:21px;font-weight:900;letter-spacing:-1px;margin-bottom:7vh}b,small{color:#c7fa67}small{font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}main{display:grid;grid-template-columns:1.65fr 1fr;gap:24px;align-items:start}section,aside,article{background:#201e30;border:1px solid #ffffff18;padding:26px;border-radius:24px}section{background:linear-gradient(145deg,#302943,#1f1d2e)}article{padding:14px;margin-top:10px;border-radius:14px}h1{font-size:clamp(54px,8vw,92px);letter-spacing:-.07em;line-height:.94;margin:24px 0}h2{line-height:1.2;letter-spacing:-.6px}em{color:#ba9bff}p,footer{color:#c3bed4}button,input{font:inherit;border-radius:13px;padding:13px 16px;width:100%;margin-top:10px;border:1px solid #ffffff25;background:#141320;color:white}button{cursor:pointer;font-weight:750;background:#c7fa67;color:#181421}button:hover{filter:brightness(1.1);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:default}.alt{background:#453666;color:white}.mini{width:auto;margin:0;font-size:14px;padding:8px 12px}.player{padding:13px 0;border-bottom:1px solid #ffffff15}.truth{border-color:#c7fa67}#notice{color:#ffb398;min-height:28px}footer{margin:32px 0;font-size:14px}strong,article{overflow-wrap:anywhere}#clock{font-variant-numeric:tabular-nums;color:#c7fa67} @media(max-width:680px){main{grid-template-columns:1fr}body{padding:16px}header{margin-bottom:26px}section,aside{padding:20px}}
+
+#notice:empty{min-height:0}#name{margin-bottom:3px}
+#practice{background:#b49afb;color:#191328}
+#practice:hover{background:#c9b5ff}
+#board{min-width:0}button,p,h2{overflow-wrap:anywhere}
+#tools{display:flex;align-items:center;gap:14px}
+#clock:empty{display:none}
+#side h2{margin-bottom:6px}#side p{margin-top:0}
+@media(max-height:800px){header{margin-bottom:20px}h1{font-size:62px;margin:15px 0}footer{margin:18px 0}}
+
+nav{display:flex;gap:4px;background:#171523;padding:4px;border-radius:17px}
+nav button[aria-pressed=false]{background:transparent;color:#d2cde4;border-color:transparent}
+nav .mini{font-size:14px}
+h1{position:relative}h1 svg{width:34%;position:absolute;right:0;top:2%}
+h1.code{font-size:clamp(32px,8vw,72px);letter-spacing:0}
+.sketch em{color:#75e4d7}
+.sketch #practice{background:#75e4d7}
+.sketch header{margin-bottom:28px}
+.sketch{background:radial-gradient(ellipse at 80% 0,#143f44,transparent 60%),#121221}
+.sketch section{background:linear-gradient(140deg,#272843,#1b1d31)}
+.playing{max-width:1140px;padding-top:12px}
+.playing header{margin-bottom:14px}
+.playing main{grid-template-columns:minmax(0,2.6fr) minmax(220px,1fr);gap:16px}
+.playing section{padding:18px}
+#pad{background:white;display:block;width:100%;height:auto;aspect-ratio:8/5;border-radius:12px}
+#pad:has(+ #brushes){touch-action:none;cursor:crosshair}
+#clue{margin:10px 0 16px;white-space:pre-wrap;font-size:22px}
+#brushes,#sizes,#guessForm{display:flex;gap:8px;align-items:center}
+#guessForm button{width:auto;flex:none;white-space:nowrap}#guess{min-width:0;flex:1}
+#brushes{flex-wrap:wrap;margin:12px 0}
+#brushes button,#sizes button{margin:0;width:32px;height:32px;border-radius:50%;padding:0;border:1px solid #ffffff50;display:grid;place-items:center}
+#brushes button[aria-pressed=true],#sizes button[aria-pressed=true]{outline:2px solid #c7fa67;outline-offset:2px}
+#sizes i{background:white;aspect-ratio:1;border-radius:50%}
+#brushes button:last-child:before{content:'⌫';font-size:18px}
+#guesses div{padding:6px;overflow-wrap:anywhere;color:#d0cbe0}
+#guesses strong{color:white;margin-right:6px}
+@media(max-width:740px){.playing main{grid-template-columns:1fr}.playing section{padding:12px}.playing{padding:10px}header{gap:12px}h1{font-size:clamp(44px,12vw,64px)}h1 svg{width:31%}#brushes{display:grid;grid-template-columns:repeat(6,1fr)}.mini{font-size:13px}}
+
+.botbox,.invite{display:flex;align-items:center;gap:12px}
+.invite input{margin:0;min-width:0;font-size:14px;padding:12px}
+.botbox{padding:14px;margin:18px 0 6px;border-radius:16px;background:#15202b;justify-content:space-between}
+.botbox p{margin:3px 0;font-size:14px}
+.botbox button,.invite button{flex:none}
+.botbox button{border-color:#75e4d7;color:#75e4d7;background:transparent}
+.playing main{grid-template-columns:minmax(0,2.3fr) minmax(290px,1fr)}
+.playing aside{padding:18px;min-width:0}
+#liveChat{padding-bottom:20px;border-bottom:1px solid #ffffff25;margin-bottom:18px}
+#liveChat small{color:#72efd6}
+#guesses{margin-top:8px;height:clamp(120px,22vh,245px);overflow-y:auto;font-size:15px}
+#guesses div{padding:5px 0}
+#guesses strong{color:#c8b6ff}
+#guessForm button{padding:12px}
+#guessForm input{padding:12px;font-size:16px}
+#ranks .player{padding:9px 0;font-size:15px}
+@media(max-width:740px){
+.playing main{grid-template-columns:1fr;gap:10px}
+#guesses{height:86px}
+#liveChat{display:flex;flex-direction:column;padding-bottom:12px;margin-bottom:10px}
+#guessForm{order:-1;margin:0 0 14px}
+#guessForm input,#guessForm button{margin-top:0}
+.playing aside{padding:12px}
+.botbox{flex-wrap:wrap}
+}
+</style>
+<header><span><b>ϟ</b> SquadClash</span><div id="tools"></div></header>
+<div id="notice" role="alert"></div><main><section id="board"></section><aside id="side"></aside></main>
+<footer>BLUFF BATTLE &nbsp; / &nbsp; 1 player &nbsp; · &nbsp; 5 rounds &nbsp; · &nbsp; +200 for the truth &nbsp; · &nbsp; +100 per friend fooled</footer>
+
+<script>
+const offlineGame=(()=>{
+ const rooms=new Map()
+ const randomUUID=()=>crypto.randomUUID()
+ const randomInt=n=>Math.floor(Math.random()*n)
+
+const deck=[
+['Cricket','What nickname did Rahul Dravid earn for his defence?','The Wall'],
+['Cinema','In 3 Idiots, what is the nickname of the college director?','Virus'],
+['Wildlife','Which animal produces cube-shaped droppings?','Wombat'],
+['Food','Which nut grows outside a fruit called an apple?','Cashew'],
+['Space','Which planet takes longer to rotate once than to orbit the Sun and spins backwards?','Venus'],
+['Words','What is the dot over a lowercase i called?','Tittle'],
+['Cricket','Who was the first batter to score a century in the IPL?','Brendon McCullum'],
+['Cinema','What is the name of the village in Sholay?','Ramgarh'],
+['Wildlife','What colour is octopus blood when oxygenated?','Blue'],
+['Tech','What was the original name of Java before it was renamed?','Oak'],
+['India','Which Indian state is home to the floating national park Keibul Lamjao?','Manipur'],
+['Words','What is the plastic or metal tip of a shoelace called?','Aglet'],
+['Food','Which spice comes from the stigmas of a crocus flower?','Saffron'],
+['Space','What is the largest moon of Saturn?','Titan'],
+['Tech','What was Google’s early search engine prototype called?','BackRub']]
+const decoys=[
+ ['The Rock','The Anchor','Mr Reliable','The Shield'],
+ ['Vector','Professor X','Circuit','Viper'],
+ ['Platypus','Capybara','Koala','Pangolin'],
+ ['Pistachio','Almond','Macadamia','Walnut'],
+ ['Uranus','Mercury','Neptune','Mars'],
+ ['Pip','Dottel','Finial','Apex'],
+ ['Chris Gayle','Suresh Raina','Adam Gilchrist','Virender Sehwag'],
+ ['Rampur','Devgarh','Chandanpur','Shivgarh'],
+ ['Purple','Green','Red','Clear'],
+ ['Pine','Cedar','Maple','Birch'],
+ ['Meghalaya','Assam','Mizoram','Tripura'],
+ ['Ferrule','Eyelet','Grommet','Tippet'],
+ ['Cardamom','Star anise','Clove','Nutmeg'],
+ ['Europa','Ganymede','Rhea','Triton'],
+ ['PageFind','WebCrawler','SearchNet','LinkLab']
+]
+function shuffle(a){for(let i=a.length-1;i;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function check(ok,msg='That action is no longer available.'){if(!ok)throw Error(msg)}
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu,'')
+function phase(r,state,seconds=0){
+ r.state=state;r.rev=randomUUID();r.end=seconds?Date.now()+seconds*1000:0
+}
+function round(r){
+ r.n++;r.q=r.deck.pop();r.options=[]
+ for(const p of r.people)Object.assign(p,{answer:'',vote:'',gain:0})
+ if(r.practice){
+  const fakes=shuffle([...decoys[deck.indexOf(r.q)]])
+  for(const p of r.people)if(p.bot)p.answer=fakes.pop()
+ }
+ phase(r,'write',45)
+}
+function advance(r){
+ if(r.mode==='sketch')return sketch.advance(r)
+ if(r.state==='write'){
+  r.options=shuffle([r.q[2],...r.people.map(p=>p.answer).filter(Boolean)])
+  phase(r,'vote',25)
+  for(const p of r.people)if(p.bot){
+   const choices=r.options.filter(a=>a!==p.answer)
+   p.vote=choices[randomInt(choices.length)]
+  }
+  if(r.options.length===1)advance(r)
+ }else if(r.state==='vote'){
+  for(const p of r.people){
+   if(p.vote===r.q[2])p.gain+=200
+   if(p.answer)p.gain+=100*r.people.filter(v=>v.vote===p.answer).length
+   p.score+=p.gain
+  }
+  phase(r,'reveal',r.practice?0:12)
+ }else if(r.state==='reveal'){
+  if(r.n===5)phase(r,'finish')
+  else round(r)
+ }
+}
+function addBot(r){
+ check(!r.people.some(p=>p.bot)&&r.people.length<12,'A room can have one bot and up to 12 players.')
+ const name=['Pixel','Nova','Echo','Pip','Tango','Milo','Pico','Bean','Zig','Ink','Zippy','Doodle'].find(a=>!r.people.some(p=>norm(p.name)===norm(a)))
+ r.people.push({name,bot:true,token:randomUUID(),score:0})
+}
+function promote(r){
+ const i=r.people.findIndex(x=>!x.bot)
+ if(i>0)r.people.unshift(...r.people.splice(i,1))
+ return i>=0
+}
+function play({action,code,token,rev,value,mode,cursor,epoch}){
+ const s=typeof value==='string'?value.trim():''
+ let r=rooms.get(code)
+ if(action==='create'||action==='join'||action==='practice'||action==='solo'){
+  check(s.length<=20&&norm(s),'Enter a name with letters or numbers.')
+  if(action!=='join'){
+   do{code=Array.from({length:6},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}while(rooms.has(code))
+   r={code,people:[],n:0,mode:mode==='sketch'?'sketch':'bluff'};phase(r,'lobby');rooms.set(code,r)
+  }
+  check(r,'Room not found. Check the code.')
+  check(!r.practice,'Practice room. Create a private room for multiplayer.')
+  check(r.state==='lobby','Match underway. Join in the next lobby.')
+  check(r.people.length<12,'Room full.')
+  check(!r.people.some(p=>norm(p.name)===norm(s)),'Name taken.')
+  token=randomUUID();r.people.push({name:s,token,score:0})
+  if(action==='solo'){r.mode='sketch';addBot(r)}
+  if(action==='practice'){
+   r.practice=true
+   for(const name of ['Pixel','Nova','Echo'].filter(name=>norm(name)!==norm(s)).slice(0,r.mode==='sketch'?1:2)){
+    r.people.push({name,bot:true,token:randomUUID(),score:0})
+   }
+   if(r.mode==='sketch')sketch.start(r)
+   else{r.deck=shuffle([...deck]);round(r)}
+  }
+ }
+ const p=r?.people.find(x=>x.token===token)
+ check(p,'Session expired.')
+ p.seen=r.last=Date.now()
+ if(r.end&&r.end<=Date.now())advance(r)
+ if(rev!==r.rev){cursor=0;epoch=''}
+ let host=r.people[0]===p
+ if(!['create','solo','practice','join','poll'].includes(action)){
+  check(rev===r.rev)
+  if(action==='leave'){
+   r.people=r.people.filter(x=>x!==p)
+   if(!promote(r)||r.practice)rooms.delete(code)
+   else if(r.mode==='sketch')sketch.leave(r,p)
+   else if(r.people.length<3)phase(r,'lobby')
+   return {}
+  }
+  if(action==='addBot'||action==='removeBot'){
+   check(host&&r.state==='lobby'&&r.mode==='sketch')
+   if(action==='addBot')addBot(r)
+   else r.people=r.people.filter(x=>!x.bot)
+   phase(r,'lobby')
+  }else if(action==='mode'){
+   check(r.state==='lobby'&&host&&!r.practice)
+   r.people=r.people.filter(x=>!x.bot)
+   r.mode=r.mode==='sketch'?'bluff':'sketch';phase(r,'lobby')
+  }else if(action==='back'){
+   check(host&&r.state==='finish'&&!r.practice);phase(r,'lobby');r.people.forEach(x=>x.score=0)
+  }else if(r.mode==='sketch'){
+   if(action==='start'){
+    check(host&&['lobby','finish'].includes(r.state)&&r.people.length>=2)
+    sketch.start(r)
+   }else sketch.action(r,p,action,value,norm)
+  }else if(action==='start'){
+   check(host&&['lobby','finish'].includes(r.state)&&r.people.length>=3)
+   r.deck=shuffle([...deck]);r.n=0;r.people.forEach(x=>x.score=0);round(r)
+  }else if(action==='answer'){
+   check(r.state==='write'&&!p.answer)
+   check(norm(s)&&s.length<=70,'Use 1–70 characters including a letter or number.')
+   check(![r.q[2],...r.people.map(x=>x.answer)].some(a=>norm(a)===norm(s)),'Already in the mix. Try another bluff.')
+   p.answer=s
+   if(r.people.every(x=>x.answer))advance(r)
+  }else if(action==='vote'){
+   check(r.state==='vote'&&!p.vote&&r.options.includes(s)&&p.answer!==s)
+   p.vote=s;if(r.people.every(x=>x.vote))advance(r)
+  }else if(action==='next'){check(host&&r.state==='reveal');advance(r)}
+  else check(false)
+ }
+ const show=r.state==='reveal'
+ return {code,token,host,invite:r.state==='lobby'&&r.mode==='sketch'?live.invite(code):undefined,mode:r.mode,...(r.mode==='sketch'?sketch.view(r,p,cursor,epoch):{}),practice:!!r.practice,rev:r.rev,state:r.state,n:r.n,time:r.end?Math.ceil((r.end-Date.now())/1000):null,
+ question:r.mode==='bluff'?r.q?.slice(0,2):undefined,me:p.name,answer:p.answer,vote:p.vote,
+ options:r.state==='vote'?r.options:undefined,
+ results:show?r.options.map(a=>({a,trueAnswer:a===r.q[2],by:r.people.find(x=>x.answer===a)?.name,voters:r.people.filter(x=>x.vote===a).map(x=>x.name)})):undefined,
+ people:r.people.map(x=>({name:x.name,bot:!!x.bot,score:x.score,gain:x.gain,solved:r.state==='draw'&&!!x.solved,ready:!!(r.state==='write'?x.answer:r.state==='vote'?x.vote:false)}))}
+}
+
+ return request=>{
+  try{return play(request)}catch(e){return {error:e.message}}
+ }
+})()
+
+const el=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let mode="bluff",queue=[],activeStroke=null,cursor=0,epoch="";let game=JSON.parse(null||'null'),last='',busy=false
+function home(){
+ game=null;last='';el('tools').innerHTML=''
+ el('board').innerHTML='<small>Offline practice / 1 player</small><h1>Bluff<br><em>Battle.</em></h1><p>Make up a convincing lie. Spot the real answer. See exactly who fell for yours.</p><input id="name" maxlength="20" placeholder="Your nickname" autocomplete="off" aria-label="Your nickname"><button id="practice" onclick="send(\'practice\',el(\'name\').value.trim()||\'Player\')">Practice with 2 bots</button>'
+
+ el('side').innerHTML='<small>How to play</small><h2>01 &nbsp; Invent</h2><p>Everyone gets the same question and 45 seconds to write a fake answer.</p><h2>02 &nbsp; Vote</h2><p>Pick the truth from the shuffled list in 25 seconds.</p><h2>03 &nbsp; Reveal</h2><p>Find out who fooled whom. Highest score wins.</p>'
+
+}
+async function send(action,value,expected=game?.rev){
+ if(expected!==game?.rev)return
+ if(busy&&action==='poll')return
+ if(busy){setTimeout(()=>send(action,value,expected),40);return}
+ busy=true
+ try{
+ const {code,token,rev}=game||{}
+ const x=offlineGame({action,value,token,rev,code})
+ if(x.error){if(action==='ink'){queue=[];epoch='';cursor=0}if(x.error==='Session expired.')home();el('notice').textContent=x.error;return}
+ if(action!=='poll'||x.rev!==rev||el('notice').textContent==='Connection lost. Retrying…')el('notice').textContent=''
+ if(action==='leave'){history.replaceState(null,'',location.pathname);return home()}
+ if(x.rev!==rev){queue=[];activeStroke=null;cursor=0;epoch=''}
+ game=x;render(x)
+ }catch(e){if(action==='ink'){epoch='';cursor=0}console.error(e);el('notice').textContent=game?'Connection lost. Retrying…':'Could not connect. Open the game through the server.'}
+ finally{busy=false}
+}
+function render(g){
+ mode=g.mode
+
+ if(mode==='sketch')return renderSketch(g)
+ document.body.classList.remove('playing')
+ const {people,host,state,n,question,answer,vote}=g
+ const ranked=[...people].sort((a,b)=>b.score-a.score)
+ el('side').innerHTML='<small>'+(g.practice?'Practice · 2 bots':'Squad · '+people.length+'/12')+'</small>'+ranked.map(p=>'<div class="line player"><strong>'+(p===people[0]?'♛ ':'')+esc(p.name)+(p.bot?' (bot)':g.me===p.name?' (you)':'')+'</strong><span>'+(p.ready?'✓ ':'')+(state==='reveal'&&p.gain?'<b>+'+p.gain+'</b> ':'')+p.score+'</span></div>').join('')
+ const key=JSON.stringify([g.rev,host,people.length,answer,vote])
+ if(key!==last){
+ last=key
+ el('tools').innerHTML='<small>'+(g.practice?'Practice':g.code)+'</small> <button class="mini alt" onclick="send(\'leave\')">Leave</button>'
+ let html='<div class="line"><small>Round '+n+' / 5 · '+question?.[0]+'</small><strong id="clock"></strong></div><h2>'+esc(question?.[1])+'</h2>'
+ const btn=(a,t)=>'<button onclick="send(\''+a+'\')">'+t+'</button>'
+ if(state==='lobby')html='<small>Bluff Battle / Private room</small><h1 style="font-size:clamp(40px,9vw,76px);letter-spacing:0">'+g.code+'</h1><p>Share this code with friends on the same server. The crown marks the host.</p>'+(host?(people.length>=3?btn('start','Start match →'):'<p>Waiting for '+(3-people.length)+' more to start…</p>'):'Waiting for the host…')
+ if(state==='lobby'&&host)html+=btn('mode','Switch to Sketch Sprint')
+ if(state==='write')html+=answer?'<b>Bluff locked in</b><p>'+esc(answer)+'</p>':'<form onsubmit="event.preventDefault();send(\'answer\',el(\'fake\').value)"><label for="fake">Write a believable fake answer</label><input required maxlength="70" id="fake" autocomplete="off"><button>Lock in bluff</button></form>'
+ if(state==='vote')html+=vote?'<b>Vote locked in</b><p>'+esc(vote)+'</p>':'Pick the real answer'+g.options.map((a,i)=>'<button class="alt" '+(answer===a?'disabled':'')+' onclick="send(\'vote\',game.options['+i+'])">'+esc(a)+(answer===a?' · Yours':'')+'</button>').join('')
+ if(state==='reveal')html+=g.results.map(o=>'<article class="'+(o.trueAnswer?'truth':'')+'"><small>'+(o.trueAnswer?'Truth':'Bluff · '+esc(o.by||'Left'))+'</small><br><strong>'+esc(o.a)+'</strong><br>Votes · '+esc(o.voters.join(', ')||'None')+'</article>').join('')+(host?btn('next',n===5?'See winner':'Next round →'):'')
+ if(state==='finish')html='<small>Final standings · '+ranked[0].score+' points</small><h2>'+esc(ranked.filter(p=>p.score===ranked[0].score).map(p=>p.name).join(' & '))+' 🏆</h2>'+(host?btn('start','Play again')+(g.practice?btn('leave','Home'):btn('back','Return to lobby')):'Waiting for host…')
+ el('board').innerHTML=html
+ }
+ if(el('clock'))el('clock').textContent=g.time==null?'':g.time+'s'
+}
+if(game)send('poll');else home()
+let nextPoll=0
+setInterval(()=>{
+ if(!game||busy)return
+ if(queue.length&&game.state==='draw'){
+  send('ink',queue.splice(0,60));return
+ }
+ if(Date.now()>=nextPoll){
+  nextPoll=Date.now()+(game.state==='draw'?(stream?.live?650:160):800)
+  send('poll')
+ }
+},22)
+</script></html>

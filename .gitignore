@@ -1,0 +1,31 @@
+# Local configuration and credentials
+.env
+.env.*
+*.env
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+
+# Dependencies, diagnostics and generated files
+node_modules/
+.npm/
+*.log
+logs/
+*.pid
+coverage/
+.nyc_output/
+*.zip
+*.tmp
+*.bak
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
