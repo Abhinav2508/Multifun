@@ -1,3 +1,4 @@
+const squad=require('./squad')
 const {Pool}=require('pg')
 const {randomUUID,randomBytes,createHash,randomInt}=require('node:crypto')
 const catalogue=require('./catalogue')
@@ -13,7 +14,7 @@ function label(x){
 function settings(v){
  guard(integer(v.capacity,2,10)&&integer(v.budget,500,50000)&&integer(v.seconds,5,180)&&integer(v.step,1,500),'Check auction settings')
  guard(v.format===undefined||['grouped','official'].includes(v.format),'Unknown catalogue')
- return {format:v.format,secondChance:v.secondChance===true,capacity:v.capacity,budget:v.budget,seconds:v.seconds,step:v.step,reset:v.reset!==false,
+ return {ipl:true,format:v.format,secondChance:v.secondChance===true,capacity:v.capacity,budget:v.budget,seconds:v.seconds,step:v.step,reset:v.reset!==false,
   autopause:v.autopause!==false,mystery:v.mystery===true,market:v.market===true}
 }
 function store(url){
@@ -61,7 +62,7 @@ function store(url){
    guard(r,'Room not found')
    const [{ms}]=await q('SELECT floor(extract(epoch from clock_timestamp())*1000)::float8 ms')
    const room=r.id,g=r.progress,cfg=r.settings
-   const teams=await q('SELECT t.*,m.ready,m.seen,m.watchlist,m.secret,m.objective FROM aa_teams t JOIN aa_members m USING(room,id) WHERE room=$1 ORDER BY number',room)
+   const teams=await q('SELECT t.*,m.ready,m.seen,m.watchlist,m.plan,m.secret,m.objective FROM aa_teams t JOIN aa_members m USING(room,id) WHERE room=$1 ORDER BY number',room)
    if(joining){
     guard(r.status==='LOBBY'&&teams.length<cfg.capacity,'Lobby closed or full')
     const name=label(v.name)
@@ -96,6 +97,7 @@ function store(url){
     await q('UPDATE aa_members SET seen=$3 WHERE room=$1 AND id=$2',room,me.id,ms)
    }
    const ctx={q,r,g,teams,me,ms,cfg,guard}
+   if(a!=='state'||v.version!==r.version||event||r.status==='RUNNING'&&ms>=Number(r.due))await squad.load(ctx)
    if(!cfg.sets){
     const old=await q('SELECT profile FROM aa_lots JOIN aa_players ON player=id WHERE room=$1 ORDER BY pos',room)
     cfg.sets=catalogue.arrange(old.map(x=>x.profile)).sets
@@ -104,7 +106,17 @@ function store(url){
    if(!event&&r.status==='RUNNING'&&ms>=Number(r.due))event=await engine.expire(ctx)
    if(event&&!joining&&!['state','tick'].includes(a))rejected='Auction changed. Check the latest lot.'
    if(!event&&!['state','tick'].includes(a)){
-    if(a==='bookmark'){
+    if(a==='xi'||a==='targets'){
+     const plan=me.plan
+     if(a==='xi')plan.xi=squad.validate(me.players,v,guard)
+     else{
+      const keys=['BATTER','BOWLER','WICKETKEEPER','ALL-ROUNDER','FA','SP']
+      guard(keys.every(k=>integer(v[k],0,25)),'Targets must be 0 to 25')
+      plan.targets=Object.fromEntries(keys.map(k=>[k,v[k]]))
+     }
+     await q('UPDATE aa_members SET plan=$3 WHERE room=$1 AND id=$2',room,me.id,plan)
+     return {privatePlan:plan}
+    }else if(a==='bookmark'){
      guard(typeof v.player==='string'&&typeof v.add==='boolean')
      const [lot]=await q('SELECT pos FROM aa_lots WHERE room=$1 AND player=$2 LIMIT 1',room,v.player)
      guard(lot,'Player outside this auction')
@@ -126,7 +138,13 @@ function store(url){
      await engine.pass(ctx,v)
     }else{
      guard(host===me,'Host only')
-     if(a==='transfer'){
+     if(a==='replay'){
+      guard(r.status==='COMPLETED'&&cfg.secondChance&&!g.replay&&g.pos+1===g.total&&['SOLD','UNSOLD'].includes(g.phase),'Replay unavailable')
+      await catalogue.appendUnsold(ctx)
+      guard(g.replay,'No unsold players')
+      r.status='RUNNING';delete g.left
+      await engine.expire(ctx)
+     }else if(a==='transfer'){
       guard(['LOBBY','PAUSED'].includes(r.status)&&teams.some(t=>t.id===v.id&&ms-t.seen<30000))
       r.host=v.id
      }else if(a==='start'){
@@ -151,7 +169,7 @@ function store(url){
     await q('INSERT INTO aa_events(room,version,kind,actor,details) VALUES($1,$2,$3,$4,$5)',room,r.version,event,me?.id,{...g,host:r.host,status:r.status})
    }
    if(a==='tick')return {event,version:r.version}
-   if(a==='state'&&!event&&v.version===r.version)return {heartbeat:true,chat:v.chatId===(r.chat.at(-1)?.id||0)?undefined:r.chat,watchlist:me.watchlist,version:r.version,now:ms,online:teams.filter(t=>ms-t.seen<30000).map(t=>t.id)}
+   if(a==='state'&&!event&&v.version===r.version)return {heartbeat:true,plan:me.plan,chat:v.chatId===(r.chat.at(-1)?.id||0)?undefined:r.chat,watchlist:me.watchlist,version:r.version,now:ms,online:teams.filter(t=>ms-t.seen<30000).map(t=>t.id)}
    const data=await require('./snapshot')(ctx,joining?0:v.from)
    return {...data,event,rejected,token:joining?token:undefined}
   })

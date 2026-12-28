@@ -2,8 +2,8 @@ const fs=require('node:fs')
 const path=require('node:path')
 const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
 const streams=new Map(),rates=new Map()
-const clients=['index.html','arena.css','ui.js','hall.js','desk.js','chat.js','players.json','three.module.js','three.core.js']
-const actions=['create','join','ready','state','watch','start','bid','pass','bookmark','chat','pause','resume','end','cancel','market','transfer']
+const clients=['index.html','arena.css','ui.js','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
+const actions=['create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
 function limited(key,max,ms){
  const now=Date.now()
  let b=rates.get(key)
@@ -39,7 +39,7 @@ module.exports=async function handle(req,res){
    if(name.startsWith('three.'))res.setHeader('Cache-Control','private, max-age=3600')
    const dir=name.startsWith('three.')?path.dirname(require.resolve('three')):__dirname
    const file=await fs.promises.readFile(path.join(dir,name))
-   res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'text/javascript','json':'application/json'})[name.split('.').pop()]+'; charset=utf-8')
+   res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'text/javascript','json':'application/json'})[name.split('.').pop().replace('mjs','js')]+'; charset=utf-8')
    return res.end(file)
   }
   if(url!=='/auction/api'||req.method!=='POST'||req.headers['content-type']!=='application/json')return send(400,{error:'Invalid request'})

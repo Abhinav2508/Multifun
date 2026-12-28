@@ -9,7 +9,10 @@ module.exports=async ({q,r,g,me,teams,ms,cfg},from)=>{
  const bids=await q('SELECT bidder,amount,at_ms FROM aa_bids WHERE room=$1 AND pos=$2 ORDER BY amount DESC',r.id,g.pos)
  const counts=await q('SELECT bidder,count(*)::int AS total FROM aa_bids WHERE room=$1 GROUP BY bidder',r.id)
  const currentSet=require('./catalogue').index(cfg.sets,g.pos)
- const publicTeams=teams.map(({id,name,number,color,purse,ready,seen})=>({id,name,number,color,purse,ready,bidCount:counts.find(x=>x.bidder===id)?.total||0,online:ms-seen<30000}))
- return {chat:r.chat,offset,currentSet,watchlist:me.watchlist||[],id:r.id,code:r.code,title:r.title,host:r.host,status:r.status,settings:cfg,version:r.version,
+ const order=await q('SELECT player,pos FROM aa_lots WHERE room=$1 ORDER BY pos',r.id)
+ const queue=order.map(({player,pos})=>cfg.mystery&&pos%5===4&&
+  (pos>g.pos||pos===g.pos&&(!g.phase||g.phase==='MYSTERY'))?null:player)
+ const publicTeams=teams.map(({id,name,number,color,purse,squad,ready,seen})=>({id,name,number,color,purse,squad,ready,bidCount:counts.find(x=>x.bidder===id)?.total||0,online:ms-seen<30000}))
+ return {queue,plan:me.plan||{},chat:r.chat,offset,currentSet,watchlist:me.watchlist||[],id:r.id,code:r.code,title:r.title,host:r.host,status:r.status,settings:cfg,version:r.version,
   progress:g,now:ms,due:Number(r.due),me:me.id,objective:me.objective,teams:publicTeams,history,bids,player:g.phase==='MYSTERY'?null:lot?.profile}
 }

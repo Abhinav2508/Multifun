@@ -13,14 +13,13 @@
 <section id="setup" hidden><h2>Set the ground rules</h2>
 <form id="configure">
 <label>Auction name<input name="title" required minlength="2" maxlength="32" value="Premier League"></label>
-<div class="grid">
-<label>Teams<input name="capacity" type="number" min="2" max="10" value="2" required></label>
+<p class="hint">Squads need 18–25 players, with at most 8 overseas. A Playing XI can include up to 4 overseas.</p><div class="grid"><label>Teams<input name="capacity" type="number" min="2" max="10" value="2" required></label>
 <label>Purse (₹ crore)<input name="budget" type="number" min="5" max="500" step=".01" required value="100"></label>
 <label>Seconds per lot<input name="seconds" type="number" min="5" max="180" value="60" required></label>
 <label>Increment (₹ lakh)<input name="step" type="number" min="1" max="500" value="50" required></label></div>
 <label>Set order<select name="format"><option value="grouped">Marquee first, then capped and uncapped roles</option><option value="official">Original shortlist order</option></select></label>
 <p class="hint">The marquee set features up to ten capped players with the highest reserve prices. Shortlist order breaks ties.</p>
-<label><input name="secondChance" type="checkbox"> Replay unsold players once at the end</label>
+<label><input name="secondChance" type="checkbox"> Allow the host to start a second-chance round at the end</label>
 <label>Player pool<select id="pool"><option value="all">Full shortlist · 350</option><option value="custom">Select individual players</option></select></label>
 <div id="picker" hidden><input type="search" placeholder="Search player, country, role or set" id="find"><div id="list"></div><b id="total"></b></div>
 <label><input name="reset" type="checkbox" checked> Reset timer on accepted bids</label>
@@ -40,21 +39,28 @@
 <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
 <form id="chatForm"><input id="chatInput" autocomplete="off" aria-label="Room message" maxlength="240" placeholder="Message all teams" required><button id="sendChat">Send</button></form>
 <div id="chatError" role="alert"></div></section>
+<nav id="browse" aria-label="Auction tools"></nav>
+<section id="scout" hidden aria-label="Auction tools">
+<div class="drawerHead"><div class="row"><h2 id="scoutTitle"></h2><button class="alt" id="closeScout">Close</button></div><div id="quickLot" class="row" hidden><strong id="quickName"></strong><span id="quickTime"></span><button id="quickBid"></button></div></div>
+<div id="scoutFilters"></div><div id="scoutBody"></div></section>
 <div id="lobby"></div>
 <main id="play" hidden><section class="stage">
 <div class="row"><small id="status"></small><div><button class="alt" id="liveChat" aria-controls="chatPanel" aria-expanded="false">Room chat</button> <button class="alt" id="toggle">Use 2D</button></div></div>
-<div id="setBar"></div>
+<div id="setBar"></div><button id="quickQueue" class="alt" data-page="queue">Upcoming players</button>
 <div id="camera" role="group" aria-label="Hall camera">
-<button data-view="wide">Wide</button><button data-view="stage">Stage</button><button data-view="bidder">Follow bidder</button>
-<button data-view="out" aria-label="Zoom out">−</button><button data-view="in" aria-label="Zoom in">+</button><button data-view="wide">Reset camera</button></div>
-<canvas hidden id="hall" aria-label="Auction hall"></canvas>
-<div id="call" role="status"></div>
+<button data-mode data-view="bidder" aria-pressed="true">Follow bidder</button>
+<button data-mode data-view="wide">Wide view</button><button data-mode data-view="free">Free camera</button>
+<button data-mode data-view="stage">Stage</button>
+<button data-view="out" aria-label="Zoom out">−</button><button data-view="in" aria-label="Zoom in">+</button><button data-view="reset">Reset camera</button></div>
+<canvas hidden id="hall" tabindex="0" aria-label="Auction hall. Drag or use arrow keys to pan. Select a desk to inspect the squad."></canvas>
+<div id="deskReadout" aria-label="Franchise desk details"><button class="alt" data-step="-1" aria-label="Previous desk">‹</button><output aria-live="off"></output><button class="alt" data-step="1" aria-label="Next desk">›</button></div>
+<div class="lotControls"><div id="call" role="status"></div>
 <div id="profile"></div>
 <div class="bidBar"><div class="row"><div id="leader"></div><strong id="timer"></strong></div>
 <div id="counts"></div><div class="actions"><button id="bid"></button><button class="alt" id="pass" aria-describedby="passHelp">PASS ON THIS PLAYER</button></div></div>
 <div class="hint" id="passHelp">Passing locks bids for this player only. You stay in the auction.</div>
-<div id="warning" role="status"></div><div id="tape"></div></section>
-<aside><section id="mine"></section><section id="teams"></section></aside></main>
+<div id="warning" role="status"></div><div id="tape"></div></div></section>
+<aside><section id="upcoming"></section><section id="mine"></section><section id="teams"></section></aside></main>
 <section id="controls"></section>
 <section id="results" hidden></section>
 <section id="stats" hidden>

@@ -16,7 +16,7 @@ Run the same migration before switching the server to this version. It adds defa
 ## Playing
 
 - Choose 2–10 teams. All seats must be ready. Every team has a number and a colour. The default purse is ₹100 crore. Prices are integer lakhs in storage. The default countdown is 60 seconds (5-180 configurable). The host can keep shortlist order or use grouped sets.
-- Grouped rooms feature up to ten selected capped players by reserve price, with shortlist position breaking ties. This marquee group is a game rule. The remaining sets use the published capped status and role codes BA, AL, WK, FA and SP. Empty groups are skipped. Each set gets a brief summary. The optional second chance appends unsold lots once and keeps first-round outcomes in the ledger.
+- Grouped rooms feature up to ten selected capped players by reserve price, with shortlist position breaking ties. This marquee group is a game rule. The remaining sets use the published capped status and role codes BA, AL, WK, FA and SP. Empty groups are skipped. Each set gets a brief summary. The optional second chance lets the host append unsold lots once after completion and keeps first-round outcomes in the ledger.
 - PASS applies to the current lot only and cannot be reversed. A leading bid stays binding. If no eligible challenger remains, the leader wins immediately or the player goes unsold without a bid. A possible market crash counts when determining affordability.
 - Wide shows every team. Focus on the stage or follow the high bidder, zoom, or reset to wide. Reduced motion skips paddle animation. The team list and 2D mode work without WebGL. Select a team to inspect its squad. Watchlists and objectives are private.
 - Room chat is shared by all members on the invitation, including those joining later. Keep keys private. PostgreSQL retains the last 50 messages, up to 240 characters each. Sending messages does not change bid versions or deadlines.
@@ -26,6 +26,14 @@ Run the same migration before switching the server to this version. It adds defa
 - The same room URL opens the saved auction. Save your recovery key separately. Only its hash is stored on the server. Browser storage contains team credentials and titles, never authoritative game state. Without a valid key or the original browser there is no automatic identity recovery.
 - Live clients receive version notifications over a streaming POST and fetch their private snapshot, with a six-second fallback heartbeat. Ledger updates append newly settled lots. PostgreSQL stores settings, position, deadline, participants, teams, objectives, lots, bids, events and purchases. Squads and objective progress derive from purchases. Only a team's owner sees its objective. Objectives are challenges without bonus points.
 - Strength is a game estimate. Each player earns 5 points plus one per 20 recorded appearances up to 5 extra, with fractional credit. Missing appearances add no credit. The strongest 4 batters, 4 bowlers, 2 all-rounders and 1 wicketkeeper contribute up to 90 total after scaling. Each represented role adds 2.5. Purse breaks strength ties.
+
+## Squad upgrade
+
+Run the idempotent migration before switching servers. The new aa_members.plan JSONB column defaults to an empty object and stores only the owner's XI and role targets. Counts come from purchases joined to the saved lot and player profile. Queue positions come from aa_lots. Future mystery identities stay masked until revealed.
+
+Rooms created with this release use 18 as the completion target, 25 as the maximum and 8 as the overseas limit. Older rooms keep their original purchase rules, including outstanding bids. Their displayed IPL targets are advisory. A short pool may leave a team incomplete. If enabled, the host can start one replay of unsold lots after the full pool ends. Ending early skips unpresented lots.
+
+The optional private XI requires 11 owned players including a named captain and a listed wicketkeeper, with at most four overseas. Suggestions maximize summed recorded appearances under those constraints. Role targets and per-slot spending are advisory. Country flags use system emoji with text labels and a regional WI marker.
 
 ## Data provenance
 

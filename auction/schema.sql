@@ -28,6 +28,7 @@ ALTER TABLE aa_lots ADD COLUMN IF NOT EXISTS round_no smallint NOT NULL DEFAULT 
 CREATE UNIQUE INDEX IF NOT EXISTS aa_round_player ON aa_lots(room,round_no,player);
 ALTER TABLE aa_lots DROP CONSTRAINT IF EXISTS aa_lots_room_player_key;
 ALTER TABLE aa_members ADD COLUMN IF NOT EXISTS watchlist text[] NOT NULL DEFAULT '{}';
+ALTER TABLE aa_members ADD COLUMN IF NOT EXISTS plan jsonb NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS aa_bids(
  room uuid, pos int, bidder uuid, amount int not null check(amount>0),
  request uuid not null, at_ms bigint not null, primary key(room,request), unique(room,pos,amount),

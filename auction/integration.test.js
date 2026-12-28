@@ -39,7 +39,7 @@ async function test(){
  await assert.rejects(api(b,'start'))
  await api(a,'ready',{ready:true});await api(b,'ready',{ready:true})
  // A saved room created before catalogue metadata was introduced.
- await db.pool.query("UPDATE aa_rooms SET settings=settings-'sets'-'format'-'secondChance' WHERE id=$1",[a.id])
+ await db.pool.query("UPDATE aa_rooms SET settings=settings-'sets'-'format'-'secondChance'-'ipl' WHERE id=$1",[a.id])
  const start=await api(a,'start')
  assert.ok(start.teams.every(t=>t.purse===10000&&!t.secret&&!t.objective))
  await assert.rejects(api(b,'pause'))
@@ -82,6 +82,7 @@ async function test(){
  await gameplay(a,b,resumed)
  await limits()
  await passAndReplay()
+ await squadSeason()
  console.log('PASS persistent identities, isolated rooms, host transfer, running and paused Node restarts')
 }
 test().finally(async()=>{
@@ -203,7 +204,18 @@ async function passAndReplay(){
  const sale=await api(a)
  assert.equal(sale.history[1].team,a.me)
  assert.equal(sale.teams[0].purse,10000-pool[1].base)
- assert.equal((await advance()).progress.phase,'INTERMISSION')
+ assert.equal(sale.teams[0].squad.total,1)
+ assert.deepEqual(start.queue,pool.map(p=>p.id))
+ assert.deepEqual(peer.queue,start.queue)
+ assert.equal(next.queue[next.progress.pos],next.player.id)
+ const finished=await advance()
+ assert.equal(finished.status,'COMPLETED')
+ assert.deepEqual(finished.queue,start.queue)
+ await assert.rejects(api(teams[1],'replay'))
+ await api(a,'replay')
+ await assert.rejects(api(a,'replay'))
+ assert.deepEqual((await api(teams[2])).queue,[...start.queue,pool[0].id])
+ assert.equal((await api(a)).progress.phase,'INTERMISSION')
  const last=await advance()
  assert.equal(last.player.id,pool[0].id)
  assert.equal(last.settings.sets.at(-1).label,'Second chance')
@@ -213,4 +225,55 @@ async function passAndReplay(){
  assert.equal(end.history[2].round_no,2)
  assert.equal(end.teams[0].bidCount,2)
  console.log('PASS concurrent passes, binding leader, private watchlist, restart, catalogue, second chance and legacy rooms')
+}
+
+async function squadSeason(){
+ const pool=require('./players.json').filter(p=>p.seq<=13||p.seq>13&&p.country==='India').slice(0,27)
+ await db.install(pool)
+ const a=await api({},'create',{...opts,ids:pool.map(p=>p.id)})
+ rooms.push(a.id)
+ const b=await api(a,'join',{name:'Rival',color:'#0000ff'})
+ const run=(t,action,value)=>db.run(a.code,t.token,action,value)
+ for(const t of [a,b])await run(t,'ready',{ready:true})
+ let state=await run(a,'start'),spent=0
+ for(const [pos,p] of pool.entries()){
+  assert.equal(state.player.id,p.id)
+  assert.deepEqual(state.queue.slice(pos,pos+6),pool.slice(pos,pos+6).map(x=>x.id))
+  const offer={pos,version:state.version,amount:p.base,request:randomUUID()}
+  if(pos===12||pos===26){
+   await assert.rejects(run(a,'bid',offer),pos===12?/Overseas limit/:/Squad full/)
+   state=await run(b,'pass',{pos})
+   assert.equal(state.progress.phase,'UNSOLD')
+  }else{
+   await run(a,'bid',offer)
+   state=await run(b,'pass',{pos})
+   spent+=p.base
+   assert.equal(state.teams[0].purse,opts.budget-spent)
+   assert.equal(state.history[pos].amount,p.base)
+   assert.equal(state.teams[0].squad.valid,state.teams[0].squad.total>=18)
+  }
+  await db.pool.query('UPDATE aa_rooms SET due=1 WHERE id=$1',[a.id])
+  state=await run(a,'state')
+ }
+ assert.equal(state.status,'COMPLETED')
+ assert.equal(state.teams[0].squad.total,25)
+ assert.equal(state.teams[0].squad.foreign,8)
+ assert.equal(state.teams[1].squad.needed,18)
+ const bought=state.history.filter(h=>h.team).map(h=>h.profile)
+ const {suggestion}=await import('./directory.mjs')
+ const xi=suggestion(bought)
+ const five=[...bought.filter(p=>p.country!=='India').slice(0,5),...bought.filter(p=>p.country==='India').slice(0,6)]
+ await assert.rejects(api(a,'xi',{...xi,ids:five.map(p=>p.id)}),/overseas/)
+ await assert.rejects(api(b,'xi',xi),/your players/)
+ await api(a,'xi',xi)
+ const targets={BATTER:5,BOWLER:4,FA:2,SP:2,'ALL-ROUNDER':3,WICKETKEEPER:1}
+ await api(a,'targets',targets)
+ await stop();await boot()
+ const recovered=await api(a),peer=await api(b)
+ assert.deepEqual(recovered.plan,{xi,targets})
+ assert.deepEqual(peer.plan,{})
+ assert.deepEqual(peer.teams[0].squad,state.teams[0].squad)
+ assert.deepEqual(peer.history,state.history)
+ assert.deepEqual(peer.queue,state.queue)
+ console.log('PASS 25 purchases, full and overseas rejections, purses, queue, private XI and targets after restart')
 }

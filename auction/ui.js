@@ -1,3 +1,4 @@
+import {scout} from './scout.js'
 import {roomChat} from './chat.js'
 import {strategy,card,requirements,report,status} from './desk.js'
 const $=id=>document.getElementById(id)
@@ -68,7 +69,8 @@ function apply(x){
   chat.receive(x.chat)
   s.teams.forEach(t=>t.online=x.online.includes(t.id))
   standings()
-  if(s.watchlist.join()!==x.watchlist.join()){s.watchlist=x.watchlist;updateWatchlist()}
+  s.plan=x.plan;toolsPanel.update(s)
+  if(s.watchlist.join()!==x.watchlist.join()){s.watchlist=x.watchlist;updateWatchlist();toolsPanel.update(s)}
   return
  }
  const initial=!s
@@ -87,7 +89,8 @@ async function act(action,value){
  busy=true
  try{
   const x=await request(action,value)
-  if(x.privateList){s.watchlist=x.privateList;updateWatchlist();return}
+  if(x.privatePlan){s.plan=x.privatePlan;toolsPanel.update(s);note("Saved privately");return}
+  if(x.privateList){s.watchlist=x.privateList;updateWatchlist();toolsPanel.update(s);return}
   if(x.token){
    token=x.token;code=x.code
    history.replaceState(null,'','/auction/'+code)
@@ -151,6 +154,7 @@ function bid(){
  if(s&&connected&&!$('bid').disabled)act('bid',{request:requestId(),version:s.version,pos:g().pos,amount:next()})
 }
 $('bid').onclick=bid
+$('quickBid').onclick=bid
 document.addEventListener('keydown',e=>{
  if(e.code==='Space'&&!e.repeat&&s&&!['INPUT','SELECT','TEXTAREA','SUMMARY'].includes(e.target.tagName)&&!$('play').hidden&&(!e.target.closest('button')||e.target.id==='bid')){e.preventDefault();bid()}
 })
@@ -162,6 +166,7 @@ $('room').addEventListener('click',e=>{
  act(a,{ready:!team(s.me).ready,id:$('transfer')?.value})
 })
 let lastProfile='',lastBid='',lastAnnouncement=''
+const toolsPanel=scout(price,act,note)
 const updateWatchlist=strategy(()=>s,price,act)
 $('pass').onclick=()=>act('pass',{pos:g().pos})
 $('camera').onclick=e=>{
@@ -171,18 +176,21 @@ $('camera').onclick=e=>{
 $('teams').onclick=e=>{
  const id=e.target.closest('[data-team]')?.dataset.team
  if(!id)return
- $('squad').value=id;desk();$('squad').focus()
+ $('squad').value=id;desk();toolsPanel.open('team:'+id)
 }
 function standings(){
  const lobby=s.status==='LOBBY'
  const rows=s.teams.map(t=>{
-  const tag=lobby?'div':'button'
-  const items=owned(t)
+  const tag='button'
+  const items=owned(t),a=t.squad
   return '<'+tag+' class="item '+(g().leader===t.id?'active':'')+'" data-team="'+t.id+'" style="--color:'+t.color+'">'+
    '<strong>#'+t.number+' '+name(t.id)+'</strong> '+(t.id===s.host?'♛':'')+(t.id===s.me?' · You':'')+
-   '<br>'+(!t.online?'Away · ':'')+(lobby?(t.ready?'Ready':'Waiting'):price(t.purse)+' · '+items.length+' players · <b>'+status(t,s,next())+'</b>')+'</'+tag+'>'
+   '<br>'+(!t.online?'Away · ':'')+(lobby?(t.ready?'Ready':'Waiting'):price(t.purse)+' · '+items.length+'/25 · '+a.indian+' IND · '+a.foreign+'/8 overseas · '+a.slots+' slots · '+a.foreignSlots+' overseas left · <b>'+status(t,s,next())+'</b>')+'</'+tag+'>'
  }).join('')
- if(lobby)$('seats').innerHTML=rows
+ if(lobby){
+  $('seats').innerHTML=rows
+  $('seats').onclick=e=>{const id=e.target.closest('[data-team]')?.dataset.team;if(id)toolsPanel.open('team:'+id)}
+ }
  else{
   const focus=document.activeElement.dataset.team
   $('teams').innerHTML='<small>Franchises · tap to inspect</small>'+rows
@@ -222,20 +230,25 @@ function present(me){
    '<article>'+(marquee?'<small class="badge">★ Marquee player</small>':'')+(p?'<div id="watchCurrent"></div>':'')+card(p,price)+'</article>'
  }
  const settled=['SOLD','UNSOLD'].includes(phase)
- const leader=(settled?'<div class="stamp">'+phase+'</div>':'')+(lot.leader?'<b>'+name(lot.leader)+' · '+price(lot.amount)+'</b>':'No bids')
+ const leader=(settled?'<div class="stamp">'+phase+'</div>':'')+(lot.leader?'<button class="alt teamLink" data-page="team:'+lot.leader+'"><b>'+name(lot.leader)+' · '+price(lot.amount)+'</b></button>':'No bids')
  if(lastBid!==leader){lastBid=leader;$('leader').innerHTML='<div class="raise">'+leader+'</div>'}
  $('tape').innerHTML=s.bids.map(x=>'<div>'+name(x.bidder)+' · '+price(x.amount)+'</div>').join('')
  $('mine').innerHTML='<small>Your team · #'+me.number+'</small><h2>'+name(s.me)+'</h2><b>'+price(me.purse)+'</b> remaining<p>Private objective · '+objective(me)+'</p>'
  $('bid').textContent=paused?'Paused':!open?phase:passed?'Passed':lot.leader===me.id?'You lead':me.purse<next()?'Not enough funds':'BID '+price(next())+' ↑'
  $('pass').textContent=passed?'PASSED · THIS PLAYER ONLY':'PASS ON THIS PLAYER'
+ if(open&&!paused&&!passed&&lot.leader!==s.me&&status(me,s,next())!=='Eligible')$('bid').textContent=status(me,s,next())
+ $('mine').dataset.page='mine'
+ $('mine').insertAdjacentHTML('beforeend','<button class="alt" data-page="mine">My squad · '+me.squad.total+'/25</button>')
  const risk=lot.leader===s.me?lot.amount:next()
  $('warning').textContent=me.purse<cfg.budget*.2?'Low purse · less than 20% left':open&&!passed&&risk>=me.purse*.35?'This bid uses at least 35% of your remaining purse.':''
  lastClock='';clock();loadHall()
 }
 function render(){
  const host=s.me===s.host,me=team(s.me),lobby=s.status==='LOBBY',done=['COMPLETED','CANCELLED'].includes(s.status)
+ toolsPanel.update(s)
  $('title').textContent=s.title
  $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
+ $('quickLot').hidden=lobby||done
  $('stats').hidden=lobby||s.status==='CANCELLED'
  const cfg=s.settings
  $('lobby').innerHTML=lobby?`<section><small>Invite code · ${code}</small><h2>${s.teams.length} / ${cfg.capacity} franchises</h2>
@@ -250,6 +263,7 @@ function render(){
    (cfg.market&&!paused&&!g().step&&g().phase==='OPEN'?button('market','Market crash · halve step this lot'):'')+button('end','End auction')
   if((lobby||paused)&&s.teams.length>1)tools+='<select id="transfer" aria-label="New host">'+options(s.teams.filter(t=>t!==me))+'</select>'+button('transfer','Transfer host')
  }
+ if(host&&s.status==='COMPLETED'&&cfg.secondChance&&!g().replay&&s.history.length===g().total&&s.history.some(h=>!h.team))tools=button('replay','Start second chance')
  $('controls').innerHTML=tools
  if(lobby)return
  if(!done)report(s,price,name,owned)
@@ -257,8 +271,11 @@ function render(){
   const ranked=[...s.teams].sort((a,b)=>rating(b)-rating(a)||b.purse-a.purse)
   const win=ranked.filter(t=>rating(t)===rating(ranked[0])&&t.purse===ranked[0].purse)
   $('results').innerHTML=s.status==='CANCELLED'?'Room cancelled':`<small>Final standings · ${s.history.length} lots</small><h2 class="stamp">🏆 ${win.map(t=>name(t.id)).join(' & ')}</h2>`+
-   ranked.map(t=>`<div class="item">${name(t.id)} · ${rating(t)}/100 · ${price(cfg.budget-t.purse)} spent · ${price(t.purse)} left · ${roles(t).map(([k,v])=>k+' '+v.length).join(' / ')} · ${owned(t).map(x=>x.profile.name).join(', ')||'Empty squad'}</div>`).join('')
-  if(s.status==='COMPLETED')report(s,price,name,owned)
+   ranked.map(t=>`<div class="item"><button class="alt" data-page="team:${t.id}">${name(t.id)}</button> · ${rating(t)}/100 · ${price(cfg.budget-t.purse)} spent · ${price(t.purse)} left · ${roles(t).map(([k,v])=>k+' '+v.length).join(' / ')} · ${owned(t).map(x=>x.profile.name).join(', ')||'Empty squad'}</div>`).join('')
+  if(s.status==='COMPLETED'){
+   $('results').insertAdjacentHTML('beforeend',ranked.map(t=>'<button class="alt" data-page="team:'+t.id+'">'+name(t.id)+' · '+(t.squad.needed?'Incomplete · need '+t.squad.needed:t.squad.valid?'Valid squad':'Outside IPL limits')+'</button>').join(' '))
+   report(s,price,name,owned)
+  }
  }else{
   present(me)
  }
@@ -299,8 +316,12 @@ function clock(){
  const time=left()
  const blocked=!connected||busy||!time||s.status!=='RUNNING'||g().phase!=='OPEN'||s.me===g().leader||g().passed?.includes(s.me)
  $('pass').disabled=!!blocked
- $('bid').disabled=!!blocked||team(s.me).purse<next()
+ $('bid').disabled=!!blocked||status(team(s.me),s,next())!=='Eligible'
+ $('quickBid').disabled=$('bid').disabled
  if(time===lastClock)return
+ $('quickTime').textContent=time+'s'
+ $('quickName').textContent=g().phase==='INTERMISSION'?'Set complete':s.player?.name||'Mystery player'
+ $('quickBid').textContent=$('bid').textContent
  lastClock=time;announce(time)
  $('timer').textContent=time+'s'
  if(scene&&!flat)scene(s,time,price)
@@ -311,7 +332,7 @@ async function loadHall(){
  if(flat||loading)return
  loading=true
  try{
-  scene??=(await import('./hall.js')).hall($('hall'))
+  scene??=(await import('./hall.js')).hall($('hall'),id=>toolsPanel.open('team:'+id))
   scene(s,left(),price)
  }catch{flat=true;$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
  finally{loading=false}

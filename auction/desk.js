@@ -14,6 +14,8 @@ export function status(t,s,next){
  if(t.id===g.leader)return g.phase==='OPEN'?'Leading':'Winner'
  if(g.passed?.includes(t.id))return 'PASS'
  if(g.phase!=='OPEN'||s.status==='COMPLETED')return 'Waiting'
+ if(s.settings.ipl&&!t.squad.slots)return 'Squad full'
+ if(s.settings.ipl&&s.player?.country!=='India'&&!t.squad.foreignSlots)return 'Overseas limit'
  return t.purse<next?'Low purse':'Eligible'
 }
 function summary(set,s){
