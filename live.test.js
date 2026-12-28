@@ -39,6 +39,30 @@ server.listen(0,'127.0.0.1',async()=>{
   const received=JSON.parse((await reader.read()).value)
   assert.deepEqual(received.ink,part)
   console.log('PASS: unpolled live delivery, first partial stroke received in',Date.now()-t,'ms on localhost')
+  const {Surface,shapes}=require('./drawing')
+  const canvas=new Surface().replay(part)
+  let cursor=part.length
+  const strokesAndShapes=[
+   [[101,31,'#1a2b3c',4,0],[140,70,'#1a2b3c',4,0]],
+   [[100,100,8,4,1,'rect',300,300],[150,150,'#12bc56',4,1,'fill']],
+   ...shapes.map((tool,i)=>[[150,150,i,9,1,tool,245,235]]),
+   [[130,130,11,32,1],[224,224,11,32,0]]
+  ]
+  for(const batch of strokesAndShapes){
+   const ack=await call(a,'ink',batch)
+   const packet=JSON.parse((await reader.read()).value)
+   assert.equal(packet.epoch,guess.epoch)
+   assert.equal(packet.offset,cursor)
+   assert.equal(packet.rev,guess.rev)
+   assert.deepEqual(packet.ink,batch)
+   cursor+=packet.ink.length
+   canvas.replay(packet.ink)
+   assert.deepEqual(canvas.pixels,new Surface().replay(ack.ink).pixels)
+  }
+  const snapshot=await call(b,'poll')
+  assert.equal(snapshot.offset,0)
+  assert.deepEqual(new Surface().replay(snapshot.ink).pixels,canvas.pixels)
+  console.log('PASS: ordered live drawing events and pixel-identical replay')
   const g=await call(b,'guess','wrong')
   assert.equal(g.state,'draw')
   const sketch=await call(a,'ink',[[104,48,1,9,0]])

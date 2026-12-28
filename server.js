@@ -1,6 +1,7 @@
 const http=require('node:http'), {randomUUID,randomInt}=require('node:crypto')
 const fs=require('node:fs')
 const sketch=require('./sketch')
+const {levels}=require('./bot')
 
 const live=require('./live')
 const rooms=new Map()
@@ -75,7 +76,7 @@ function advance(r){
  }
 }
 function addBot(r){
- check(!r.people.some(p=>p.bot)&&r.people.length<12,'A room can have one bot and up to 12 players.')
+ check(r.people.filter(p=>p.bot).length<5&&r.people.length<12,'Maximum 5 bots and 12 total players.')
  const name=['Pixel','Nova','Echo','Pip','Tango','Milo','Pico','Bean','Zig','Ink','Zippy','Doodle'].find(a=>!r.people.some(p=>norm(p.name)===norm(a)))
  r.people.push({name,bot:true,token:randomUUID(),score:0})
 }
@@ -95,10 +96,11 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
   }
   check(r,'Room not found. Check the code.')
   check(!r.practice,'Practice room. Create a private room for multiplayer.')
-  check(r.state==='lobby','Match underway. Join in the next lobby.')
+  const watching=r.mode==='sketch'&&['choose','draw','show'].includes(r.state)
+  check(r.state==='lobby'||watching,'Match underway. Join in the next lobby.')
   check(r.people.length<12,'Room full.')
   check(!r.people.some(p=>norm(p.name)===norm(s)),'Name taken.')
-  token=randomUUID();r.people.push({name:s,token,score:0})
+  token=randomUUID();r.people.push({name:s,token,score:0,watching})
   if(action==='solo'){r.mode='sketch';addBot(r)}
   if(action==='practice'){
    r.practice=true
@@ -124,22 +126,36 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
    else if(r.people.length<3)phase(r,'lobby')
    return {}
   }
-  if(action==='addBot'||action==='removeBot'){
+  if(['addBot','removeBot','botCount','difficulty'].includes(action)){
    check(host&&r.state==='lobby'&&r.mode==='sketch')
-   if(action==='addBot')addBot(r)
-   else r.people=r.people.filter(x=>!x.bot)
+   if(action==='difficulty'){
+    check(typeof value==='string'&&Object.hasOwn(levels,value),'Unknown difficulty.')
+    r.difficulty=value
+   }else{
+    const bots=r.people.filter(p=>p.bot)
+    const count=action==='botCount'?value:bots.length+(action==='addBot'?1:-1)
+    check(Number.isInteger(count)&&count>=0&&count<=5&&count+r.people.length-bots.length<=12,'Maximum 5 bots and 12 total players.')
+    const remove=new Set(bots.slice(count))
+    r.people=r.people.filter(p=>!remove.has(p))
+    for(let i=bots.length;i<count;i++)addBot(r)
+   }
    phase(r,'lobby')
   }else if(action==='mode'){
    check(r.state==='lobby'&&host&&!r.practice)
-   r.people=r.people.filter(x=>!x.bot)
+   r.people=r.people.filter(x=>!x.bot);r.bots=[]
    r.mode=r.mode==='sketch'?'bluff':'sketch';phase(r,'lobby')
   }else if(action==='back'){
-   check(host&&r.state==='finish'&&!r.practice);phase(r,'lobby');r.people.forEach(x=>x.score=0)
+   check(host&&r.state==='finish'&&!r.practice);phase(r,'lobby');r.people.forEach(x=>{x.score=0;x.watching=false})
   }else if(r.mode==='sketch'){
    if(action==='start'){
     check(host&&['lobby','finish'].includes(r.state)&&r.people.length>=2)
     sketch.start(r)
-   }else sketch.action(r,p,action,value,norm)
+   }else{
+    if(['ink','undo','clear'].includes(action)&&epoch!==undefined){
+     check(epoch===r.epoch&&cursor===r.ink.length,'Canvas changed. Refreshing drawing.')
+    }
+    sketch.action(r,p,action,value,norm)
+   }
   }else if(action==='start'){
    check(host&&['lobby','finish'].includes(r.state)&&r.people.length>=3)
    r.deck=shuffle([...deck]);r.n=0;r.people.forEach(x=>x.score=0);round(r)
@@ -156,11 +172,11 @@ function play({action,code,token,rev,value,mode,cursor,epoch}){
   else check(false)
  }
  const show=r.state==='reveal'
- return {code,token,host,invite:r.state==='lobby'&&r.mode==='sketch'?live.invite(code):undefined,mode:r.mode,...(r.mode==='sketch'?sketch.view(r,p,cursor,epoch):{}),practice:!!r.practice,rev:r.rev,state:r.state,n:r.n,time:r.end?Math.ceil((r.end-Date.now())/1000):null,
+ return {code,token,host,difficulty:r.mode==='sketch'?r.difficulty||'normal':undefined,invite:r.state==='lobby'&&r.mode==='sketch'?live.invite(code):undefined,mode:r.mode,...(r.mode==='sketch'?sketch.view(r,p,cursor,epoch):{}),practice:!!r.practice,rev:r.rev,state:r.state,n:r.n,time:r.end?Math.ceil((r.end-Date.now())/1000):null,
  question:r.mode==='bluff'?r.q?.slice(0,2):undefined,me:p.name,answer:p.answer,vote:p.vote,
  options:r.state==='vote'?r.options:undefined,
  results:show?r.options.map(a=>({a,trueAnswer:a===r.q[2],by:r.people.find(x=>x.answer===a)?.name,voters:r.people.filter(x=>x.vote===a).map(x=>x.name)})):undefined,
- people:r.people.map(x=>({name:x.name,bot:!!x.bot,score:x.score,gain:x.gain,solved:r.state==='draw'&&!!x.solved,ready:!!(r.state==='write'?x.answer:r.state==='vote'?x.vote:false)}))}
+ people:r.people.map(x=>({name:x.name,bot:!!x.bot,watching:!!x.watching,score:x.score,gain:x.gain,solved:r.state==='draw'&&!!x.solved,ready:!!(r.state==='write'?x.answer:r.state==='vote'?x.vote:false)}))}
 }
 setInterval(()=>{
  for(const [code,r] of rooms){
@@ -182,7 +198,7 @@ setInterval(()=>{
 },500).unref()
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
- if(req.method==='GET'&&req.url==='/sketch-ui.js'){res.setHeader('Content-Type','text/javascript; charset=utf-8');return res.end(fs.readFileSync(__dirname+'/sketch-ui.js'))}
+ if(req.method==='GET'&&['/sketch-ui.js','/drawing.js'].includes(req.url)){res.setHeader('Content-Type','text/javascript; charset=utf-8');return res.end(fs.readFileSync(__dirname+req.url))}
  if(req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(__dirname+'/index.html'))}
  res.setHeader('Content-Type','application/json')
  try{

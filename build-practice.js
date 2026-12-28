@@ -12,7 +12,7 @@ const offlineGame=(()=>{
  }
 })()
 `
-html=html.replace("if(mode!=='sketch')disconnect()", "").replace('<script src="/sketch-ui.js"></script>', '')
+html=html.replace('<script src="/drawing.js"></script>', '').replace("if(mode!=='sketch')disconnect()", "").replace('<script src="/sketch-ui.js"></script>', '')
 .replace(' gamePicker()', '')
 
 .replace("mode=g.mode;theme(mode==='sketch')", 'mode=g.mode')

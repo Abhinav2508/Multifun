@@ -27,18 +27,12 @@ h1.code{font-size:clamp(32px,8vw,72px);letter-spacing:0}
 .playing main{grid-template-columns:minmax(0,2.6fr) minmax(220px,1fr);gap:16px}
 .playing section{padding:18px}
 #pad{background:white;display:block;width:100%;height:auto;aspect-ratio:8/5;border-radius:12px}
-#pad:has(+ #brushes){touch-action:none;cursor:crosshair}
 #clue{margin:10px 0 16px;white-space:pre-wrap;font-size:22px}
-#brushes,#sizes,#guessForm{display:flex;gap:8px;align-items:center}
+#guessForm{display:flex;gap:8px;align-items:center}
 #guessForm button{width:auto;flex:none;white-space:nowrap}#guess{min-width:0;flex:1}
-#brushes{flex-wrap:wrap;margin:12px 0}
-#brushes button,#sizes button{margin:0;width:32px;height:32px;border-radius:50%;padding:0;border:1px solid #ffffff50;display:grid;place-items:center}
-#brushes button[aria-pressed=true],#sizes button[aria-pressed=true]{outline:2px solid #c7fa67;outline-offset:2px}
-#sizes i{background:white;aspect-ratio:1;border-radius:50%}
-#brushes button:last-child:before{content:'⌫';font-size:18px}
 #guesses div{padding:6px;overflow-wrap:anywhere;color:#d0cbe0}
 #guesses strong{color:white;margin-right:6px}
-@media(max-width:740px){.playing main{grid-template-columns:1fr}.playing section{padding:12px}.playing{padding:10px}header{gap:12px}h1{font-size:clamp(44px,12vw,64px)}h1 svg{width:31%}#brushes{display:grid;grid-template-columns:repeat(6,1fr)}.mini{font-size:13px}}
+@media(max-width:740px){.playing main{grid-template-columns:1fr}.playing section{padding:12px}.playing{padding:10px}header{gap:12px}h1{font-size:clamp(44px,12vw,64px)}h1 svg{width:31%}.mini{font-size:13px}}
 
 .botbox,.invite{display:flex;align-items:center;gap:12px}
 .invite input{margin:0;min-width:0;font-size:14px;padding:12px}
@@ -65,10 +59,55 @@ h1.code{font-size:clamp(32px,8vw,72px);letter-spacing:0}
 .playing aside{padding:12px}
 .botbox{flex-wrap:wrap}
 }
+.drawing-tools{margin-top:12px;display:grid;gap:10px;min-width:0}
+.tool-row,.swatches{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.tool-row button,.tool-row select,.botbox select,.custom-color{
+ margin:0;padding:8px 10px;width:auto;min-height:40px;border:1px solid #ffffff26;border-radius:10px;
+ background:#36334e;color:white;font:600 14px system-ui;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.tool-row button[aria-pressed=true],.tool-row .selected,.custom-color.selected{background:#85e2d4;color:#15232a}
+.tool-row svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.tool-row select{max-width:155px}
+.tool-row select option,.botbox select option{color:#fff;background:#242236}
+.tool-row #undo{margin-left:auto}
+.tool-row #clear{color:#ffc4c8}
+.drawing-tools :focus-visible,.botbox select:focus-visible{outline:3px solid #75e4d7;outline-offset:2px}
+.color-row{display:flex;align-items:center;gap:8px;min-width:0}
+.swatches{gap:8px;flex-wrap:nowrap;overflow-x:auto;min-width:0;padding:5px;scrollbar-width:thin}
+.swatches button{margin:0;flex:none;width:32px;height:32px;padding:0;border:1px solid #ffffff44;border-radius:50%}
+.swatches button[aria-pressed=true]{outline:2px solid #c7fa67;outline-offset:2px}
+.custom-color{flex:none;padding:4px 8px;margin-left:auto;font-size:13px}
+.custom-color input{padding:0;margin:0;cursor:pointer;border:0;background:none;width:31px;height:30px}
+#tip{font-size:13px;color:#cec9e2}
+#pad.writable{touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.botbox{flex-wrap:wrap;justify-content:flex-start}
+.botbox label{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.botbox p{flex-basis:100%;margin:0}
+@media(max-width:1040px){
+ .tool-row button span{display:none}
+ .tool-row button{padding:9px}
+ .tool-row #undo{margin-left:0}
+ .swatches{gap:7px}
+ .custom-color{margin-left:auto}
+}
+@media(max-width:740px){
+ .tool-row select{max-width:140px;min-width:0;padding:6px;font-size:16px}
+ .tool-row #shapes{max-width:calc(100% - 138px);flex:1 0 112px;font-size:14px}
+ .tool-row #weight{min-width:84px}
+ .tool-row #undo{margin-left:auto}
+ .custom-color span{display:none}
+ .swatches{scrollbar-width:none}
+ .custom-color{padding:4px 6px}
+ .swatches button{width:34px;height:34px}
+ .swatches{gap:8px}
+ .botbox select{font-size:16px}
+ .tool-row button{min-width:40px}
+ .drawing-tools{gap:9px}
+}
 </style>
 <header><span><b>ϟ</b> SquadClash</span><div id="tools"></div></header>
 <div id="notice" role="alert"></div><main><section id="board"></section><aside id="side"></aside></main>
 <footer>BLUFF BATTLE &nbsp; / &nbsp; 3–12 players &nbsp; · &nbsp; 5 rounds &nbsp; · &nbsp; +200 for the truth &nbsp; · &nbsp; +100 per friend fooled</footer>
+<script src="/drawing.js"></script>
 <script src="/sketch-ui.js"></script>
 <script>
 const el=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -89,12 +128,12 @@ async function send(action,value,expected=game?.rev){
  const {code,token,rev}=game||{}
  const response=await fetch('/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,value,token,rev,mode,epoch,cursor:game?.epoch?cursor:0,code:action==='join'?el('code').value.trim().toUpperCase():code})})
  const x=await response.json()
- if(x.error){if(action==='ink'){queue=[];epoch='';cursor=0}if(x.error==='Session expired.')home();el('notice').textContent=x.error;return}
+ if(x.error){if(['ink','undo','clear'].includes(action)){queue=[];epoch='';cursor=0;nextPoll=0}if(x.error==='Session expired.')home();el('notice').textContent=x.error;return}
  if(action!=='poll'||x.rev!==rev||el('notice').textContent==='Connection lost. Retrying…')el('notice').textContent=''
  if(action==='leave'){history.replaceState(null,'',location.pathname);return home()}
- if(x.rev!==rev){queue=[];activeStroke=null;cursor=0;epoch=''}
+ if(x.rev!==rev){queue=[];cursor=0;epoch=''}
  game=x;sessionStorage.matchData=JSON.stringify({token:x.token,code:x.code});render(x)
- }catch(e){if(action==='ink'){epoch='';cursor=0}console.error(e);el('notice').textContent=game?'Connection lost. Retrying…':'Could not connect. Open the game through the server.'}
+ }catch(e){if(['ink','undo','clear'].includes(action)){epoch='';cursor=0;queue=[];nextPoll=0}console.error(e);el('notice').textContent=game?'Connection lost. Retrying…':'Could not connect. Open the game through the server.'}
  finally{busy=false}
 }
 function render(g){
@@ -126,7 +165,7 @@ let nextPoll=0
 setInterval(()=>{
  if(!game||busy)return
  if(queue.length&&game.state==='draw'){
-  send('ink',queue.splice(0,60));return
+  send('ink',queue.splice(0,40));return
  }
  if(Date.now()>=nextPoll){
   nextPoll=Date.now()+(game.state==='draw'?(stream?.live?650:160):800)

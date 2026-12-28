@@ -9,6 +9,6 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js && node practice.test.js && node sketch.test.js && node live.test.js"
+    "test": "node test.js && node practice.test.js && node sketch.test.js && node live.test.js && node drawing.test.js && node bots.test.js"
   }
 }

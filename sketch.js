@@ -10,7 +10,8 @@ const examples={
  'ice cream':['5,4 8,9 11,4 5,4','5,4 4.5,3 5,2 6,2 7,1 9,1 10,2 11,2 11.5,3 11,4','6,4 9,7','10,4 7,7','8,4 9.8,5.8','8,4 6.2,5.8'],
  cat:['4,5 4,1 6,3 10,3 12,1 12,5 11,7 9,8 7,8 5,7 4,5','6,4 6,4.4','10,4 10,4.4','7.5,5 8.5,5 8,5.6 7.5,5','8,5.6 7,6.5 6.5,6','8,5.6 9,6.5 9.5,6','6,5 2,4','6,6 2,7','10,5 14,4','10,6 14,7']
 }
-const {more,classifier}=require('./bot')
+const {more,classifier,prepareBots,candidate,strokes}=require('./bot')
+const Drawing=require('./drawing')
 Object.assign(examples,more)
 const rank=classifier(examples)
 function pick(a){return a.splice(randomInt(a.length),1)[0]}
@@ -19,25 +20,28 @@ function phase(r,state,seconds){
  r.state=state;r.rev=randomUUID();r.end=seconds?Date.now()+seconds*1000:0
 }
 function start(r){
- r.people.forEach(p=>{p.score=0;p.solved=false})
- r.queue=[...r.people,...r.people];r.total=r.queue.length
- r.bot=r.people.find(p=>p.bot);r.bag=r.bot?Object.keys(examples):words.slice();r.n=0
+ r.people.forEach(p=>{p.score=0;p.solved=false;p.watching=false})
+ r.queue=[...r.people,...r.people];r.total=r.queue.length;r.humanTurns=0
+ r.bots=r.people.filter(p=>p.bot);r.bag=r.bots.length?Object.keys(examples):words.slice();r.n=0
  turn(r)
 }
 function turn(r){
  if(!r.queue.length)return phase(r,'finish')
- r.n++;r.artist=r.queue.shift();r.log=[];r.ink=[];r.epoch=randomUUID();r.points=0
+ r.n++;r.artist=r.queue.shift();r.log=[];r.ink=[];r.epoch=randomUUID();r.points=0;r.cost=0
  r.people.forEach(p=>{p.solved=false;p.lastGuess=0;p.gain=0})
  r.word='';r.choices=[]
- if(r.bag.length<3)r.bag=r.bot?Object.keys(examples):words.slice()
+ if(r.bag.length<3)r.bag=r.bots.length?Object.keys(examples):words.slice()
  if(r.artist.bot)draw(r,pick(r.bag))
  else{r.choices=[pick(r.bag),pick(r.bag),pick(r.bag)];phase(r,'choose',15)}
 }
 function draw(r,word){
  r.word=word;r.started=Date.now()
- if(r.bot&&!r.artist.bot)r.bag.push(...r.choices.filter(w=>w!==word))
- r.tried=new Set();r.think=r.started+3200;r.analyzed=''
+ if(r.bots.length&&!r.artist.bot)r.bag.push(...r.choices.filter(w=>w!==word))
+ const first=r.artist.bot?r.n-1:r.humanTurns++
+ prepareBots(r.bots,r.artist,r.started,r.difficulty,first)
+ r.analyzed='';r.ranking=[];r.lastBotAt=0
  phase(r,'draw',75)
+ if(r.artist.bot)drawBot(r)
 }
 function reveal(r){
  phase(r,'show',r.practice?0:9)
@@ -47,22 +51,33 @@ function advance(r){
  else if(r.state==='draw')reveal(r)
  else if(r.state==='show')turn(r)
 }
+function cost(point){
+ return point[5]==='fill'?240:point[5]?32:1
+}
 function addInk(r,batch){
  check(Array.isArray(batch)&&batch.length>0&&batch.length<=80,'Invalid brush data.')
+ let previous=r.ink.at(-1),total=r.cost
  for(const point of batch){
-  check(Array.isArray(point)&&point.length===5&&point.every(Number.isInteger),'Invalid point.')
-  const [x,y,c,w,start]=point
-  check(x>=0&&x<=960&&y>=0&&y<=600&&c>=0&&c<12&&[4,9,18,32].includes(w)&&[0,1].includes(start))
+  check(Drawing.valid(point),'Invalid drawing event.')
+  if(!point[4])check(previous&&!previous[5],'Start a new stroke.')
+  total+=cost(point)
+  previous=point
  }
- check(r.ink.length+batch.length<=24000,'Canvas full. Undo or clear to continue.')
+ check(total<=24000,'Canvas full. Undo or clear to continue.')
  r.ink.push(...batch)
+ r.cost=total
+}
+function complete(r){
+ const guessers=r.people.filter(p=>p!==r.artist&&!p.watching)
+ const humans=guessers.filter(p=>!p.bot)
+ return (humans.length?humans:guessers).every(p=>p.solved)
 }
 function action(r,p,a,value,norm){
  const artist=p===r.artist
  if(a==='pick'){
   check(r.state==='choose'&&artist&&r.choices.includes(value));draw(r,value)
  }else if(a==='guess'){
-  check(r.state==='draw'&&!artist&&!p.solved)
+  check(r.state==='draw'&&!artist&&!p.solved&&!p.watching)
   check(typeof value==='string'&&value.length<=60&&norm(value),'Enter a guess.')
   check(!p.lastGuess||Date.now()-p.lastGuess>=250,'Wait a moment before guessing again.')
   p.lastGuess=Date.now()
@@ -70,8 +85,7 @@ function action(r,p,a,value,norm){
    p.solved=true;p.gain=100+Math.ceil(Math.max(0,r.end-Date.now())/750)
    p.score+=p.gain;r.artist.score+=50;r.artist.gain+=50
    r.log.push({who:p.name,solved:true})
-   const humans=r.people.filter(x=>x!==r.artist&&!x.bot)
-   if(humans.length&&humans.every(x=>x.solved)||r.people.every(x=>x===r.artist||x.solved))reveal(r)
+   if(complete(r))reveal(r)
   }else r.log.push({who:p.name,text:value.trim()})
   r.log=r.log.slice(-30)
  }else if(a==='next'){
@@ -85,49 +99,67 @@ function action(r,p,a,value,norm){
    check(a==='undo'||a==='clear')
    const last=r.ink.findLastIndex(pt=>pt[4]===1)
    r.ink.length=a==='clear'?0:Math.max(0,last)
+   r.cost=r.ink.reduce((n,pt)=>n+cost(pt),0)
    r.epoch=randomUUID()
   }
  }
 }
+function drawBot(r){
+ const steps=examples[r.word],style=r.artist.style
+ const count=r.state==='show'?steps.length:
+   Math.min(steps.length,Math.floor((Date.now()-r.started)/style.pace)+1)
+ const before=r.points
+ while(r.points<count){
+  const points=strokes([steps[r.points++]])
+  for(const pt of points){
+   pt[2]=style.color;pt[3]=style.width
+   r.ink.push(pt)
+  }
+ }
+ return r.points!==before
+}
 function tick(r,norm){
- if(r.state!=='draw'||!r.bot||r.artist.bot||r.bot.solved||Date.now()<r.think||!r.ink.length)return
+ if(r.state!=='draw'||!r.bots.length)return false
+ const changed=r.artist.bot&&drawBot(r)
+ const now=Date.now()
+ if(!r.ink.length||now-r.lastBotAt<600)return changed
+ // Stagger guesses and share one classification per visible revision.
+ const ready=r.bots.filter(b=>b!==r.artist&&!b.solved&&now>=b.nextGuess&&b.tried.size<b.profile.tries)
+ if(!ready.length)return changed
  const stamp=r.epoch+'-'+r.ink.length
- if(stamp===r.analyzed&&r.tried.size>=3)return
- const options=rank(r.ink)
- r.think=Date.now()+3600
- if(!options.length)return
- const best=options.find(o=>!r.tried.has(o.word))
- if(!best||best.loss>6.8||(stamp===r.analyzed&&best.loss>options[0].loss+1.2))return
- r.analyzed=stamp
- r.tried.add(best.word)
- action(r,r.bot,'guess',best.word,norm)
- return true
+ if(stamp!==r.analyzed){
+  r.ranking=rank(r.ink)
+  r.analyzed=stamp
+ }
+ const wrong=new Set(r.log.filter(m=>m.text).map(m=>m.text.toLowerCase()))
+ for(const bot of ready.sort((a,b)=>a.nextGuess-b.nextGuess)){
+  const word=candidate(bot,r.ranking,wrong,r.difficulty||'normal')
+  if(!word){bot.nextGuess=now+900;continue}
+  bot.nextGuess=now+bot.profile.interval+bot.index*210
+  bot.tried.add(word)
+  r.lastBotAt=now
+  action(r,bot,'guess',word,norm)
+  return true
+ }
+ return changed
 }
 function view(r,p,cursor,epoch){
  if(!['draw','show','choose'].includes(r.state))return {}
  const artist=p===r.artist,elapsed=Date.now()-r.started
- if(r.artist.bot&&(r.state==='draw'||r.state==='show')){
-  const steps=examples[r.word]
-  const count=r.state==='show'?steps.length:Math.min(steps.length,Math.floor(elapsed/1250)+1)
-  while(r.points<count){
-   const line=steps[r.points++].split(' ')
-   for(const [i,xy] of line.entries()){
-    const [x,y]=xy.split(',').map(Number)
-    r.ink.push([Math.round(x*60),Math.round(y*60),0,9,i?0:1])
-   }
-  }
- }
+ if(r.artist.bot&&(r.state==='draw'||r.state==='show'))drawBot(r)
  const offset=epoch===r.epoch&&Number.isInteger(cursor)&&cursor>=0&&cursor<=r.ink.length?cursor:0
  const mask=[...r.word].map((c,i)=>c===' '?'  ':elapsed>=50000&&i===0?c:'_').join(' ')
- return {artist:r.artist.name,total:r.total,choices:artist&&r.state==='choose'?r.choices:undefined,
+ return {watching:!!p.watching,artist:r.artist.name,total:r.total,choices:artist&&r.state==='choose'?r.choices:undefined,
  word:artist||r.state==='show'?r.word:undefined,hint:mask,solved:p.solved,log:r.log,
  epoch:r.epoch,offset,ink:r.ink.slice(offset)}
 }
 function leave(r,p){
- if(r.people.length<2){phase(r,'lobby');r.people.forEach(x=>x.score=0);return}
+ if(r.people.filter(x=>!x.watching).length<2||!r.people.some(x=>!x.bot&&!x.watching)){
+  phase(r,'lobby');r.people.forEach(x=>{x.score=0;x.watching=false});return
+ }
  if(!['choose','draw','show'].includes(r.state))return
  r.queue=r.queue.filter(x=>x!==p);r.total=r.n+r.queue.length
  if(r.artist===p)turn(r)
- else if(r.state==='draw'&&r.people.every(x=>x===r.artist||x.solved))reveal(r)
+ else if(r.state==='draw'&&complete(r))reveal(r)
 }
 module.exports={start,action,advance,view,leave,tick}
