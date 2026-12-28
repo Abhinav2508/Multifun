@@ -2,8 +2,8 @@ const fs=require('node:fs')
 const path=require('node:path')
 const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
 const streams=new Map(),rates=new Map()
-const clients=['index.html','arena.css','ui.js','hall.js','players.json','three.module.js','three.core.js']
-const actions=['create','join','ready','state','watch','start','bid','pause','resume','end','cancel','market','transfer']
+const clients=['index.html','arena.css','ui.js','hall.js','desk.js','chat.js','players.json','three.module.js','three.core.js']
+const actions=['create','join','ready','state','watch','start','bid','pass','bookmark','chat','pause','resume','end','cancel','market','transfer']
 function limited(key,max,ms){
  const now=Date.now()
  let b=rates.get(key)
@@ -11,8 +11,8 @@ function limited(key,max,ms){
  return ++b.count>max
 }
 function notify(code,result){
- if(result.event)for(const res of streams.get(code)||[]){
-  if(!res.writableNeedDrain)res.write(JSON.stringify({version:result.version})+'\n')
+ if(result.event||result.newMessage)for(const res of streams.get(code)||[]){
+  if(!res.writableNeedDrain)res.write(JSON.stringify({version:result.version,chatId:result.chat?.at(-1)?.id})+'\n')
  }
 }
 let ticking=false
@@ -51,7 +51,8 @@ module.exports=async function handle(req,res){
   if(!actions.includes(action)||typeof code!=='string'||typeof token!=='string'||!value||typeof value!=='object')return send(400,{error:'Invalid action'})
   const ip=req.socket.remoteAddress
   if(limited(ip,300,1000)||(action==='create'&&limited(ip+'create',30,60000))||
-   (action==='bid'&&limited(token,6,1000)))return send(429,{error:'Slow down and retry'})
+   (action==='chat'&&limited('chat:'+token,5,5000))||
+   (['bid','pass','bookmark'].includes(action)&&limited(token,6,1000)))return send(429,{error:'Slow down and retry'})
   const result=await db.run(code,token,action==='watch'?'state':action,value)
   notify(code,result)
   if(action!=='watch')return send(200,result)

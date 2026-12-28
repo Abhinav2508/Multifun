@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS aa_rooms(
  settings jsonb not null, progress jsonb not null, version integer not null default 0,
  due bigint, saved timestamptz not null default now()
 );
+ALTER TABLE aa_rooms ADD COLUMN IF NOT EXISTS chat jsonb NOT NULL DEFAULT '[]';
 CREATE INDEX IF NOT EXISTS aa_running ON aa_rooms(due) WHERE status='RUNNING';
 CREATE TABLE IF NOT EXISTS aa_members(
  room uuid references aa_rooms on delete cascade, id uuid not null, secret text not null unique,
@@ -20,8 +21,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS aa_names ON aa_teams(room,lower(name));
 CREATE TABLE IF NOT EXISTS aa_players(id text primary key, profile jsonb not null);
 CREATE TABLE IF NOT EXISTS aa_lots(
  room uuid references aa_rooms on delete cascade, pos int not null, player text references aa_players,
- result text check(result in ('SOLD','UNSOLD')), primary key(room,pos),unique(room,player)
+ result text check(result in ('SOLD','UNSOLD')), primary key(room,pos)
 );
+-- Upgrade legacy rooms in place. Preserve old lot positions and bid foreign keys.
+ALTER TABLE aa_lots ADD COLUMN IF NOT EXISTS round_no smallint NOT NULL DEFAULT 1 CHECK(round_no IN (1,2));
+CREATE UNIQUE INDEX IF NOT EXISTS aa_round_player ON aa_lots(room,round_no,player);
+ALTER TABLE aa_lots DROP CONSTRAINT IF EXISTS aa_lots_room_player_key;
+ALTER TABLE aa_members ADD COLUMN IF NOT EXISTS watchlist text[] NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS aa_bids(
  room uuid, pos int, bidder uuid, amount int not null check(amount>0),
  request uuid not null, at_ms bigint not null, primary key(room,request), unique(room,pos,amount),

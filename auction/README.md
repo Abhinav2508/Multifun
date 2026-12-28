@@ -9,9 +9,17 @@
 
 On Render use one Node web service and a persistent PostgreSQL database in the same account and region. Set DATABASE_URL to its internal connection string. Build with `npm ci && npm test`. Run the migration as a pre-deploy command where available, or once from a trusted environment with database access before launch. Start with `npm start`. Use an always-on service if auctions must keep moving while nobody is connected. Check /auction with two accounts on staging before publishing.
 
+## Upgrading existing rooms
+
+Run the same migration before switching the server to this version. It adds default-empty chat and watchlists, assigns round 1 to existing lots and changes uniqueness to one appearance per player per round. Existing rooms keep their original lot positions, purchases, deadlines and settings. Set progress derives from those positions and settled results. Reload open tabs after upgrading.
+
 ## Playing
 
-- Choose 2–10 teams. All seats must be ready. Every team has a number and a colour. The default purse is ₹100 crore. Prices are integer lakhs in storage. Player selection always respects official order.
+- Choose 2–10 teams. All seats must be ready. Every team has a number and a colour. The default purse is ₹100 crore. Prices are integer lakhs in storage. The default countdown is 60 seconds (5-180 configurable). The host can keep shortlist order or use grouped sets.
+- Grouped rooms feature up to ten selected capped players by reserve price, with shortlist position breaking ties. This marquee group is a game rule. The remaining sets use the published capped status and role codes BA, AL, WK, FA and SP. Empty groups are skipped. Each set gets a brief summary. The optional second chance appends unsold lots once and keeps first-round outcomes in the ledger.
+- PASS applies to the current lot only and cannot be reversed. A leading bid stays binding. If no eligible challenger remains, the leader wins immediately or the player goes unsold without a bid. A possible market crash counts when determining affordability.
+- Wide shows every team. Focus on the stage or follow the high bidder, zoom, or reset to wide. Reduced motion skips paddle animation. The team list and 2D mode work without WebGL. Select a team to inspect its squad. Watchlists and objectives are private.
+- Room chat is shared by all members on the invitation, including those joining later. Keep keys private. PostgreSQL retains the last 50 messages, up to 240 characters each. Sending messages does not change bid versions or deadlines.
 - Raise the paddle by tapping BID or pressing Space outside form controls. Accepted bids are binding. The high bidder cannot bid again until outbid. Under the room row lock, the server checks the version, lot, price, purse and deadline. A unique request ID protects against retries. The purchase and purse debit commit in one transaction.
 - A lot stays on screen for four seconds after settlement. Market crash halves the step for one lot, rounded up to whole lakhs. Mystery mode hides every fifth presentation for four seconds. An ordered pool can still be inferred from the public shortlist.
 - Pause before a break. By default the server auto-pauses after 30 seconds without host contact. An earlier deadline still settles. The host can transfer control in the lobby or while paused to a connected team. End settles an open lot and finishes immediately. Unpresented players remain unauctioned.

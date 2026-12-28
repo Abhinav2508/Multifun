@@ -16,8 +16,11 @@
 <div class="grid">
 <label>Teams<input name="capacity" type="number" min="2" max="10" value="2" required></label>
 <label>Purse (₹ crore)<input name="budget" type="number" min="5" max="500" step=".01" required value="100"></label>
-<label>Seconds per lot<input name="seconds" type="number" min="5" max="180" value="50" required></label>
+<label>Seconds per lot<input name="seconds" type="number" min="5" max="180" value="60" required></label>
 <label>Increment (₹ lakh)<input name="step" type="number" min="1" max="500" value="50" required></label></div>
+<label>Set order<select name="format"><option value="grouped">Marquee first, then capped and uncapped roles</option><option value="official">Original shortlist order</option></select></label>
+<p class="hint">The marquee set features up to ten capped players with the highest reserve prices. Shortlist order breaks ties.</p>
+<label><input name="secondChance" type="checkbox"> Replay unsold players once at the end</label>
 <label>Player pool<select id="pool"><option value="all">Full shortlist · 350</option><option value="custom">Select individual players</option></select></label>
 <div id="picker" hidden><input type="search" placeholder="Search player, country, role or set" id="find"><div id="list"></div><b id="total"></b></div>
 <label><input name="reset" type="checkbox" checked> Reset timer on accepted bids</label>
@@ -30,20 +33,39 @@
 <form id="enter"><div id="guest"></div><button>Join lobby</button></form>
 <form id="recover"><label>Already on a team? Enter your private recovery key<input type="password" name="key" autocomplete="off" required></label><button class="alt">Reconnect</button></form></section>
 <div hidden id="room">
-<div class="row"><h2 id="title"></h2><div><button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button> <a href="/auction">Exit</a></div></div>
+<div class="row"><h2 id="title"></h2><div><button id="chatToggle" aria-expanded="false" aria-controls="chatPanel">Room chat</button> <button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button> <a href="/auction">Exit</a></div></div>
+<section id="chatPanel" hidden aria-label="Room chat">
+<div class="row"><strong>Room chat</strong><button id="chatClose" class="alt">Close</button></div>
+<div class="hint">All teams see the last 50 messages. Keep recovery keys private.</div>
+<div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
+<form id="chatForm"><input id="chatInput" autocomplete="off" aria-label="Room message" maxlength="240" placeholder="Message all teams" required><button id="sendChat">Send</button></form>
+<div id="chatError" role="alert"></div></section>
 <div id="lobby"></div>
 <main id="play" hidden><section class="stage">
-<div class="row"><small id="status"></small><button class="alt" id="toggle">Use 2D</button></div>
+<div class="row"><small id="status"></small><div><button class="alt" id="liveChat" aria-controls="chatPanel" aria-expanded="false">Room chat</button> <button class="alt" id="toggle">Use 2D</button></div></div>
+<div id="setBar"></div>
+<div id="camera" role="group" aria-label="Hall camera">
+<button data-view="wide">Wide</button><button data-view="stage">Stage</button><button data-view="bidder">Follow bidder</button>
+<button data-view="out" aria-label="Zoom out">−</button><button data-view="in" aria-label="Zoom in">+</button><button data-view="wide">Reset camera</button></div>
 <canvas hidden id="hall" aria-label="Auction hall"></canvas>
-<div class="row"><div id="leader"></div><strong id="timer"></strong></div>
-<button id="bid"></button><div id="profile"></div><div id="tape"></div></section>
+<div id="call" role="status"></div>
+<div id="profile"></div>
+<div class="bidBar"><div class="row"><div id="leader"></div><strong id="timer"></strong></div>
+<div id="counts"></div><div class="actions"><button id="bid"></button><button class="alt" id="pass" aria-describedby="passHelp">PASS ON THIS PLAYER</button></div></div>
+<div class="hint" id="passHelp">Passing locks bids for this player only. You stay in the auction.</div>
+<div id="warning" role="status"></div><div id="tape"></div></section>
 <aside><section id="mine"></section><section id="teams"></section></aside></main>
 <section id="controls"></section>
 <section id="results" hidden></section>
-<section id="stats" hidden><h2>Franchise desk</h2><select id="squad" aria-label="Team"></select><div id="detail"></div>
+<section id="stats" hidden>
+<details id="strategy"><summary>Private watchlist &amp; player comparison</summary>
+<div class="grid"><label>Player A<select id="leftPlayer"></select></label><label>Player B<select id="rightPlayer"></select></label></div>
+<div id="compare" class="grid"></div><h3>My watchlist</h3><div id="savedPlayers"></div></details>
+<div id="analytics"></div>
+<details id="sets"><summary>Auction sets</summary><div id="setLog"></div></details><h2>Franchise desk</h2><select id="squad" aria-label="Team"></select><div id="detail"></div>
 <details><summary>How strength works</summary>Game rating, not an official statistic. Each player contributes 5 points plus up to 5 based on listed IPL and international appearances (one point per 20, capped at 100 appearances). Count the strongest 4 batters, 4 bowlers, 2 all-rounders and 1 keeper. Scale the sum to 90, then add 2.5 per role represented. Highest strength wins, with remaining purse breaking ties.</details>
 <h2>Sale ledger</h2><div class="filters"><select aria-label="Result" id="result"><option value="">All outcomes</option><option>SOLD</option><option>UNSOLD</option></select><select id="team" aria-label="Buyer"></select>
 <select id="role" aria-label="Role"><option value="">All roles</option><option>BATTER</option><option>ALL-ROUNDER</option><option>BOWLER</option><option>WICKETKEEPER</option></select>
-<input id="min" type="number" min="0" placeholder="Min ₹ lakh"><input id="max" type="number" min="0" placeholder="Max ₹ lakh"></div>
+<input aria-label="Minimum price in lakh" id="min" type="number" min="0" placeholder="Min ₹ lakh"><input aria-label="Maximum price in lakh" id="max" type="number" min="0" placeholder="Max ₹ lakh"></div>
 <div id="history"></div></section></div>
 <script type="module" src="/auction/ui.js"></script></body></html>
