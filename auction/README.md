@@ -46,3 +46,12 @@ Seed the new IDs with the existing auction installer before creating rooms. Keep
 ## Tests
 
 Run `npm test` for regressions and data validation. For `npm run test:auction`, set AUCTION_TEST_URL to a dedicated disposable PostgreSQL database on localhost. Leave port 46218 available. Do not run another scheduler against the test database. The tests install tables and fixtures, kill and restart Node processes, simulate an hour of absence, accelerate deadlines through 256 lots, and delete their own rooms and fixture IDs. The 256 player profiles remain. These tests do not simulate six hours of continuous traffic.
+
+
+## Adding a team after the auction starts
+
+The host chooses **Add team** and confirms the pause. Select the full purse, the average remaining purse (rounded down to a lakh), or a custom purse from one lakh up to the original budget. Copy the one-use team invitation. The guest opens it in a separate browser profile or device, chooses a name and colour, and waits for approval. The host can approve or decline. Resume manually after the new participant connects.
+
+One invitation can be active at a time, up to ten total teams. Cancel the invitation before resuming without the guest. Ending the auction or transferring host invalidates an outstanding invitation. Pending requests survive refresh and restart. The new team can participate in the current open lot and future lots, including a host-started second chance. Previous results stay final. A short pool may leave the team incomplete.
+
+The existing room settings JSON stores the pending invitation and per-team initial purses. Only the host receives the invitation details. No schema update is required.

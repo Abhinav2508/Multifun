@@ -302,3 +302,15 @@ body.liveArena .mast{margin:0;padding:4px 0}
  .liveArena .mast .brand:before{display:none}
  .liveArena #status{max-width:calc(100% - 170px)}
 }
+
+#seatPanel{grid-column:1/-1;border-color:#76e5cd77;padding:14px 18px;background:#182a38}
+#seatPanel p{margin:5px 0}
+#seatPanel form{margin:0;display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+#seatPanel form button{width:auto;margin:0}
+#seatPanel label{flex:1;min-width:min(220px,100%)}
+#seatPanel select,#seatPanel input{min-height:46px}
+#seatWarning{color:#ffce78}
+#seatInfo{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .liveArena .roomHead:has(#addTeam:not([hidden])) #title{flex-basis:100%}
+}

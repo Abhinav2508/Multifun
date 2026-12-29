@@ -64,17 +64,40 @@ function store(url){
    const [{ms}]=await q('SELECT floor(extract(epoch from clock_timestamp())*1000)::float8 ms')
    const room=r.id,g=r.progress,cfg=r.settings
    const teams=await q('SELECT t.*,m.ready,m.seen,m.watchlist,m.plan,m.secret,m.objective FROM aa_teams t JOIN aa_members m USING(room,id) WHERE room=$1 ORDER BY number',room)
-   if(joining){
-    guard(r.status==='LOBBY'&&teams.length<cfg.capacity,'Lobby closed or full')
-    const name=label(v.name)
-    guard(/^#[a-fA-F0-9]{6}$/.test(v.color),'Choose a team color')
-    token=randomBytes(32).toString('hex')
-    const member={room,id,number:teams.length+1,name,color:v.color,purse:cfg.budget,ready:false,seen:ms,secret:hash(token),objective:['balance','save','allround','india'][randomInt(4)]}
-    await q('INSERT INTO aa_members(room,id,secret,seen,objective) VALUES($1,$2,$3,$4,$5)',room,id,member.secret,ms,member.objective)
-    await q('INSERT INTO aa_teams VALUES($1,$2,$3,$4,$5,$6)',room,id,member.number,name,v.color,cfg.budget)
+   // New seats and invitations share the room lock with bidding and settlement.
+   function identity(value){
+    const name=label(value.name)
+    guard(typeof value.color==='string'&&/^#[a-fA-F0-9]{6}$/.test(value.color),'Choose a team color')
+    guard(!teams.some(t=>t.name.toLowerCase()===name.toLowerCase()),'Duplicate team or request')
+    return {name,color:value.color}
+   }
+   async function seat({name,color,secret},purse,ready){
+    const member={room,id,number:teams.length+1,name,color,purse,ready,seen:ms,secret,
+     objective:['balance','save','allround','india'][randomInt(4)],players:[],squad:squad.summary([])}
+    await q('INSERT INTO aa_members(room,id,secret,seen,objective,ready) VALUES($1,$2,$3,$4,$5,$6)',room,id,secret,ms,member.objective,ready)
+    await q('INSERT INTO aa_teams VALUES($1,$2,$3,$4,$5,$6)',room,id,member.number,name,color,purse)
     teams.push(member)
    }
+   if(joining){
+    guard(r.status==='LOBBY'&&teams.length<cfg.capacity,'Lobby closed or full')
+    token=randomBytes(32).toString('hex')
+    await seat({...identity(v),secret:hash(token)},cfg.budget,false)
+   }
+   const invite=cfg.invite
+   if(a==='requestSeat'){
+    guard(r.status==='PAUSED'&&teams.length<10&&invite&&invite.id===v.invite&&!invite.pending,'Invitation closed or already claimed')
+    const secret=randomBytes(32).toString('hex')
+    invite.pending={...identity(v),secret:hash(secret)}
+    r.version++
+    await q('UPDATE aa_rooms SET settings=$2,version=$3,saved=clock_timestamp() WHERE id=$1',room,cfg,r.version)
+    await q('INSERT INTO aa_events(room,version,kind,details) VALUES($1,$2,$3,$4)',room,r.version,a,{status:r.status})
+    return {event:a,version:r.version,pending:true,token:secret}
+   }
    const me=teams.find(t=>t.secret===hash(token||''))
+   if(a==='seatStatus'){
+    if(!me)return {pending:!!invite?.pending&&invite.pending.secret===hash(token)}
+    a='state';v={}
+   }
    if(a!=='tick')guard(me,'Invalid team recovery key')
    // Chat uses a separate sequence so conversation cannot invalidate an offer.
    if(a==='chat'){
@@ -139,7 +162,22 @@ function store(url){
      await engine.pass(ctx,v)
     }else{
      guard(host===me,'Host only')
-     if(a==='replay'){
+     if(a==='inviteSeat'){
+      guard(r.status==='PAUSED'&&teams.length<10&&!invite,'Pause first, or close the existing invite')
+      const average=Math.floor(teams.reduce((sum,t)=>sum+t.purse,0)/teams.length)
+      const purse=v.mode==='full'?cfg.budget:v.mode==='average'?average:v.mode==='custom'?v.purse:null
+      guard(integer(purse,1,cfg.budget),'Choose a positive purse up to the original budget')
+      cfg.invite={id:randomUUID(),purse}
+     }else if(a==='approveSeat'||a==='cancelSeat'){
+      guard(r.status==='PAUSED'&&invite&&invite.id===v.invite,'Invitation changed')
+      if(a==='approveSeat'){
+       guard(teams.length<10&&invite.pending,'Waiting for a team')
+       await seat(invite.pending,invite.purse,true)
+       cfg.capacity=teams.length
+       cfg.startingBudgets={...cfg.startingBudgets,[id]:invite.purse}
+      }
+      delete cfg.invite
+     }else if(a==='replay'){
       guard(r.status==='COMPLETED'&&cfg.secondChance&&!g.replay&&g.pos+1===g.total&&['SOLD','UNSOLD'].includes(g.phase),'Replay unavailable')
       await catalogue.appendUnsold(ctx)
       guard(g.replay,'No unsold players')
@@ -154,6 +192,7 @@ function store(url){
      }else if(a==='pause'){
       guard(r.status==='RUNNING');g.left=Number(r.due)-ms;r.due=null;r.status='PAUSED'
      }else if(a==='resume'){
+      guard(!invite,'Approve or cancel the invitation before resuming')
       guard(r.status==='PAUSED');r.due=ms+g.left;delete g.left;r.status='RUNNING'
      }else if(a==='cancel'){
       guard(r.status==='LOBBY');r.status='CANCELLED'
@@ -165,6 +204,8 @@ function store(url){
     event=a
    }
    if(event){
+    if(invite&&(r.status!=='PAUSED'||a==='transfer'))delete cfg.invite
+    if(invite!==cfg.invite)await q('UPDATE aa_rooms SET settings=$2 WHERE id=$1',room,cfg)
     r.version++
     await q('UPDATE aa_rooms SET version=$2,status=$3,due=$4,host=$5,progress=$6,saved=clock_timestamp() WHERE id=$1',room,r.version,r.status,r.due,r.host,g)
     await q('INSERT INTO aa_events(room,version,kind,actor,details) VALUES($1,$2,$3,$4,$5)',room,r.version,event,me?.id,{...g,host:r.host,status:r.status})

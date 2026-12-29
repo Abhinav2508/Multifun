@@ -29,15 +29,33 @@
 <div id="owner"></div><button>Create room →</button></form></section>
 </main>
 <section id="access" hidden><small id="inviteCode"></small><h2>Claim your seat</h2>
-<form id="enter"><div id="guest"></div><button>Join lobby</button></form>
+<p id="seatMessage" role="status" hidden></p><form id="enter"><div id="guest"></div><button>Join lobby</button></form>
 <form id="recover"><label>Already on a team? Enter your private recovery key<input type="password" name="key" autocomplete="off" required></label><button class="alt">Reconnect</button></form></section>
 <div hidden id="room">
 <div class="row roomHead"><h2 id="title"></h2>
 <button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button>
+<button id="resumeTop" data-action="resume" hidden>Resume</button>
+<button id="addTeam" hidden aria-controls="seatPanel" aria-expanded="false">Add team</button>
 <button class="alt" id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Room chat</button>
 <button class="alt" id="fullscreen">Full screen</button>
 <button class="alt" id="settingsToggle" aria-controls="preferences" aria-expanded="false">Settings</button>
 <a href="/auction">Exit</a></div>
+<section id="seatPanel" hidden aria-label="Add team">
+<div class="row"><strong>Add a team</strong><button id="closeSeat" class="alt">Close</button></div>
+<p class="hint" id="seatWarning"></p>
+<form id="seatOffer">
+<label>Starting purse<select id="purseMode" name="mode">
+<option value="full">Full starting purse</option><option value="average">Average remaining purse</option>
+<option value="custom">Custom amount</option></select></label>
+<label id="customPurse" hidden>Amount in crore<input type="number" id="seatAmount" name="purse" min="0.01" step="0.01" required disabled></label>
+<button>Create invitation</button></form>
+<div id="seatReview" hidden>
+<p id="seatInfo" role="status"></p>
+<button id="seatLink">Copy team invitation</button>
+<button id="approveSeat">Approve team</button>
+<button id="cancelSeat" class="alt">Cancel invitation</button></div>
+<p class="hint">One team per link. Resume when everyone is ready. Transferring host or ending the auction closes the invitation.</p>
+</section>
 <section id="preferences" hidden aria-label="Room settings">
 <div class="row"><strong>Room settings</strong><button class="alt" id="closePreferences">Close</button></div>
 

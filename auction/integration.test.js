@@ -88,6 +88,7 @@ async function test(){
  await limits()
  await passAndReplay()
  await squadSeason()
+ await lateJoin()
  console.log('PASS persistent identities, isolated rooms, host transfer, running and paused Node restarts')
 }
 test().finally(async()=>{
@@ -287,4 +288,66 @@ async function squadSeason(){
  assert.deepEqual(peer.history,state.history)
  assert.deepEqual(peer.queue,state.queue)
  console.log('PASS 25 purchases, full and overseas rejections, purses, queue, private XI and targets after restart')
+}
+
+async function lateJoin(){
+ const a=await create(),b=await api(a,'join',{name:'Second',color:'#112233'})
+ const guest={code:a.code}
+ for(const t of [a,b])await api(t,'ready',{ready:true})
+ const start=await api(a,'start')
+ await assert.rejects(api(a,'inviteSeat',{mode:'full'}),/Pause/)
+ await api(a,'bid',{pos:0,version:start.version,amount:200,request:randomUUID()})
+ await api(b,'pass',{pos:0})
+ await db.pool.query('UPDATE aa_rooms SET due=1 WHERE id=$1',[a.id])
+ const second=await api(a)
+ await api(b,'bid',{pos:1,version:second.version,amount:200,request:randomUUID()})
+ const paused=await api(a,'pause')
+ await assert.rejects(api(b,'inviteSeat',{mode:'full'}),/Host only/)
+ await assert.rejects(api(a,'inviteSeat',{mode:'custom',purse:10001}),/purse/)
+ const full=await api(a,'inviteSeat',{mode:'full'})
+ assert.equal(full.invitation.purse,10000)
+ const cancelled={invite:full.invitation.id,name:'Cancel',color:'#123456'}
+ const old=await api(guest,'requestSeat',cancelled)
+ await api(a,'cancelSeat',cancelled)
+ assert.equal((await api({...guest,token:old.token},'seatStatus')).pending,false)
+ await assert.rejects(api(guest,'requestSeat',cancelled))
+ const opened=await api(a,'inviteSeat',{mode:'average'})
+ assert.equal(opened.invitation.purse,9900)
+ const req={invite:opened.invitation.id,name:'Third',color:'#339988'}
+ await assert.rejects(api(guest,'requestSeat',{...req,name:'Reds'}))
+ const claim=await api(guest,'requestSeat',req)
+ const c={...guest,token:claim.token}
+ await assert.rejects(api(guest,'requestSeat',req))
+ await assert.rejects(api(c))
+ await assert.rejects(api(b,'approveSeat',req),/Host only/)
+ await assert.rejects(api(a,'resume'),/invitation/)
+ await stop();await boot()
+ assert.equal((await api(c,'seatStatus')).pending,true)
+ const visible=await api(a)
+ assert.deepEqual(visible.invitation.pending,{name:req.name,color:req.color})
+ assert(!JSON.stringify(await api(b)).includes(req.invite))
+ const race=await Promise.allSettled([api(a,'approveSeat',req),api(a,'approveSeat',req)])
+ assert.equal(race.filter(x=>x.status==='fulfilled').length,1)
+ const joined=await api(c,'seatStatus')
+ assert.equal(joined.teams[2].purse,9900)
+ assert.equal(joined.teams[2].budget,9900)
+ assert.equal(joined.teams[2].squad.total,0)
+ assert.deepEqual(joined.teams.slice(0,2),paused.teams)
+ for(const key of ['progress','history','bids','queue'])assert.deepEqual(joined[key],paused[key])
+ await assert.rejects(api(c,'bid',{pos:1,amount:250,version:joined.version,request:randomUUID()}))
+ for(let i=4;i<=10;i++){
+  const x=await api(a,'inviteSeat',{mode:'custom',purse:1250})
+  const invite=x.invitation.id
+  await api(guest,'requestSeat',{...req,invite,name:'Extra '+i})
+  const added=await api(a,'approveSeat',{invite})
+  assert.equal(added.teams.at(-1).purse,1250)
+ }
+ await assert.rejects(api(a,'inviteSeat',{mode:'full'}))
+ const resumed=await api(a,'resume')
+ assert.equal(resumed.due-resumed.now,paused.progress.left)
+ const offer=await api(c,'bid',{pos:1,amount:250,version:resumed.version,request:randomUUID()})
+ assert.equal(offer.progress.leader,joined.me)
+ await stop();await boot()
+ assert.equal((await api(c)).teams.length,10)
+ console.log('PASS approved late entry, private requests, budgets, unchanged lot, recovery and ten-team cap')
 }

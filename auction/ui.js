@@ -77,6 +77,8 @@ function apply(x){
   return
  }
  const initial=!s
+ const previousCount=s?.teams.length
+ const previousInvite=s?.invitation
  if(x.offset)x.history=s.history.slice(0,x.offset).concat(x.history)
  s=x
  chat.receive(x.chat,initial)
@@ -86,6 +88,13 @@ function apply(x){
  }
  render()
  if(x.rejected)note(x.rejected)
+ else if(previousCount&&x.teams.length>previousCount&&x.status==='PAUSED'){
+  showSeatPanel(false)
+  note(x.teams.at(-1).name+' joined. Auction remains paused.')
+ }else if(x.invitation?.pending&&!previousInvite?.pending){
+  showSeatPanel(true)
+  note('New team request: '+x.invitation.pending.name)
+ }
 }
 async function act(action,value){
  if(busy)return
@@ -95,10 +104,8 @@ async function act(action,value){
   if(x.privatePlan){s.plan=x.privatePlan;toolsPanel.update(s);note("Saved privately");return}
   if(x.privateList){s.watchlist=x.privateList;updateWatchlist();toolsPanel.update(s);return}
   if(x.token){
-   token=x.token;code=x.code
-   history.replaceState(null,'','/auction/'+code)
-   localStorage.setItem(key+code,token)
-   localStorage.setItem('arenaTitle:'+code,x.title)
+   code=x.code
+   remember(x.token,x.title)
    delete x.token
   }
   apply(x)
@@ -130,15 +137,63 @@ form('configure',v=>{
   reset:!!v.reset,autopause:!!v.autopause,market:!!v.market,secondChance:!!v.secondChance,mystery:!!v.mystery})
 })
 form('join',v=>{
- const id=v.room.trim().replace(/\/$/,'').split('/').pop().toUpperCase()
+ const [room,fragment]=v.room.trim().split('#')
+ const id=room.replace(/\/$/,'').split('/').pop().toUpperCase()
  if(!/^[A-F0-9]{18}$/.test(id))return note('Check the invitation code')
- location.assign('/auction/'+id)
+ location.assign('/auction/'+id+(/^seat=[a-f0-9-]{36}$/.test(fragment)?'#'+fragment:''))
 })
-form('enter',v=>act('join',v))
+const inviteId=new URLSearchParams(location.hash.slice(1)).get('seat')
+const pendingKey='auctionPending:'+code
+function seatMessage(text){
+ $('seatMessage').hidden=false
+ $('seatMessage').textContent=text
+}
+async function checkRequest(){
+ const secret=localStorage.getItem(pendingKey)
+ if(!secret||s)return
+ $('enter').hidden=true
+ seatMessage('Waiting for host approval. Keep this browser open or return to the same link.')
+ try{
+  const x=await request('seatStatus',{},secret)
+  if(s||localStorage.getItem(pendingKey)!==secret)return
+  if(x.me){
+   remember(secret,x.title)
+   localStorage.removeItem(pendingKey)
+   apply(x)
+   note('Team approved. Save your recovery key in Settings.')
+   return
+  }
+  if(x.pending===false){
+   localStorage.removeItem(pendingKey)
+   $('enter').hidden=false
+   seatMessage('Request closed. Ask the host for a new invitation.')
+   return
+  }
+ }catch{seatMessage('Checking approval again when connected...')}
+ setTimeout(checkRequest,3000)
+}
+form('enter',async v=>{
+ if(!inviteId)return act('join',v)
+ if(busy)return
+ busy=true
+ try{
+  const reply=await request('requestSeat',{...v,invite:inviteId},'')
+  localStorage.setItem(pendingKey,reply.token)
+  checkRequest()
+ }catch(e){note(e.message)}
+ finally{busy=false}
+})
+function remember(secret,title){
+ token=secret
+ localStorage.setItem(key+code,token)
+ localStorage.setItem('arenaTitle:'+code,title)
+ history.replaceState(null,'','/auction/'+code)
+}
+
 async function recover(secret){
  try{
   const x=await request('state',{},secret)
-  token=secret;localStorage.setItem(key+code,token);localStorage.setItem('arenaTitle:'+code,x.title)
+  remember(secret,x.title)
   apply(x)
  }catch(e){note(e.message)}
 }
@@ -148,6 +203,56 @@ $('copy').onclick=async()=>{
  catch{prompt('Invitation',location.href)}
 }
 $('key').onclick=()=>prompt('Private team key. Save securely to reconnect on another device. Never share with other teams.',token)
+function showSeatPanel(open){
+ $('seatPanel').hidden=!open
+ $('addTeam').setAttribute('aria-expanded',String(open))
+ if(open)window.scrollTo(0,0)
+}
+function updateSeatPanel(host){
+ const allowed=host&&s.teams.length<10&&['RUNNING','PAUSED'].includes(s.status)
+ const invite=s.invitation
+ $('resumeTop').hidden=!host||s.status!=='PAUSED'||!!invite
+ $('addTeam').hidden=!allowed
+ $('addTeam').textContent=invite?.pending?'Review team':invite?'Invitation':'Add team'
+ if(!allowed||s.status!=='PAUSED'){showSeatPanel(false);return}
+ const remaining=g().total-s.history.length
+ $('seatWarning').textContent=remaining+' lots left. '+(remaining<18?'A new team cannot reach 18 players from these lots alone. ':'')+
+  'Existing purchases and live bids stay in place.'
+ const average=Math.floor(s.teams.reduce((sum,t)=>sum+t.purse,0)/s.teams.length)
+ $('purseMode').options[0].textContent='Full purse - '+price(s.settings.budget)
+ $('purseMode').options[1].textContent='Average - '+price(average)
+ $('purseMode').options[1].disabled=average<1
+ $('seatAmount').max=s.settings.budget/100
+ $('seatOffer').hidden=!!invite
+ $('seatReview').hidden=!invite
+ if(!invite)return
+ showSeatPanel(true)
+ $('seatInfo').textContent=(invite.pending?invite.pending.name+' requests a seat':'Waiting for a friend')+' / Starting purse '+price(invite.purse)
+ $('seatInfo').style.borderLeft=invite.pending?'6px solid '+invite.pending.color:''
+ $('approveSeat').hidden=!invite.pending
+ $('seatLink').hidden=!!invite.pending
+ $('cancelSeat').textContent=invite.pending?'Decline request':'Cancel invitation'
+}
+$('addTeam').onclick=async()=>{
+ if(s.status==='RUNNING'){
+  if(!confirm('Pause this auction to invite a new team?'))return
+  await act('pause')
+ }
+ if(s.status==='PAUSED'&&s.host===s.me)showSeatPanel($('seatPanel').hidden)
+}
+$('closeSeat').onclick=()=>showSeatPanel(false)
+$('purseMode').onchange=()=>{
+ $('customPurse').hidden=$('seatAmount').disabled=$('purseMode').value!=='custom'
+}
+form('seatOffer',v=>act('inviteSeat',{mode:v.mode,purse:Math.round(Number(v.purse)*100)}))
+$('seatLink').onclick=async()=>{
+ const link=location.origin+'/auction/'+code+'#seat='+s.invitation.id
+ try{await navigator.clipboard.writeText(link);note('Team invitation copied')}
+ catch{prompt('Team invitation',link)}
+}
+for(const action of ['approveSeat','cancelSeat']){
+ $(action).onclick=()=>{if(s.invitation)act(action,{invite:s.invitation.id})}
+}
 function requestId(){
  // LAN invites may be opened over HTTP where randomUUID is unavailable.
  if(crypto.randomUUID)return crypto.randomUUID()
@@ -195,7 +300,7 @@ $('moreTools').onclick=()=>more(!$('room').classList.contains('more'))
 $('room').addEventListener('click',e=>{
  const page=e.target.closest('[data-page]')?.dataset.page
  const chatButton=e.target.closest('#chatToggle,#liveChat,#mobileChat')
- if(!page&&!chatButton&&!e.target.closest('#settingsToggle,#moreTools,[data-team],#hall'))return
+ if(!page&&!chatButton&&!e.target.closest('#settingsToggle,#moreTools,[data-team],#hall,#addTeam'))return
  if(!e.target.closest('#moreTools'))more(false)
  if(!$('preferences').hidden&&!e.target.closest('#settingsToggle'))settings(false)
  if(!$('chatPanel').hidden&&!chatButton)$('chatClose').click()
@@ -206,6 +311,7 @@ let muted=[]
 document.addEventListener('keydown',e=>{
  if(!s||e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.defaultPrevented)return
  if(e.key==='Escape'){
+  if(!$('seatPanel').hidden)showSeatPanel(false)
   if(!$('preferences').hidden)settings(false)
   else if(!$('chatPanel').hidden)$('chatClose').click()
   else if(!$('scout').hidden)toolsPanel.open('hall')
@@ -316,7 +422,7 @@ function present(me){
  $('mine').dataset.page='mine'
  $('mine').insertAdjacentHTML('beforeend','<button class="alt" data-page="mine">My squad · '+me.squad.total+'/25</button>')
  const risk=lot.leader===s.me?lot.amount:next()
- $('warning').textContent=me.purse<cfg.budget*.2?'Low purse · less than 20% left':open&&!passed&&risk>=me.purse*.35?'This bid uses at least 35% of your remaining purse.':''
+ $('warning').textContent=me.purse<(me.budget??cfg.budget)*.2?'Low purse · less than 20% left':open&&!passed&&risk>=me.purse*.35?'This bid uses at least 35% of your remaining purse.':''
  lastClock='';clock();loadHall()
 }
 function render(){
@@ -325,6 +431,7 @@ function render(){
  document.body.classList.toggle('liveArena',!lobby&&!done)
  const holder=lobby||done?$('title').parentElement:$('preferences')
  if($('copy').parentElement!==holder)holder.append($('copy'),$('key'))
+ updateSeatPanel(host)
  $('title').textContent=s.title
  $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
  $('quickLot').hidden=lobby||done
@@ -338,7 +445,8 @@ function render(){
  const paused=s.status==='PAUSED'
  let tools=''
  if(host&&!done){
-  tools=lobby?button('start','Start auction')+button('cancel','Cancel room'):button(paused?'resume':'pause',paused?'Resume':'Pause')+
+  const playback=s.invitation?'<button disabled>Review invitation before resuming</button>':button(paused?'resume':'pause',paused?'Resume':'Pause')
+  tools=lobby?button('start','Start auction')+button('cancel','Cancel room'):playback+
    (cfg.market&&!paused&&!g().step&&g().phase==='OPEN'?button('market','Market crash · halve step this lot'):'')+button('end','End auction')
   if((lobby||paused)&&s.teams.length>1)tools+='<select id="transfer" aria-label="New host">'+options(s.teams.filter(t=>t!==me))+'</select>'+button('transfer','Transfer host')
  }
@@ -350,7 +458,7 @@ function render(){
   const ranked=[...s.teams].sort((a,b)=>rating(b)-rating(a)||b.purse-a.purse)
   const win=ranked.filter(t=>rating(t)===rating(ranked[0])&&t.purse===ranked[0].purse)
   $('results').innerHTML=s.status==='CANCELLED'?'Room cancelled':`<small>Final standings · ${s.history.length} lots</small><h2 class="stamp">🏆 ${win.map(t=>name(t.id)).join(' & ')}</h2>`+
-   ranked.map(t=>`<div class="item"><button class="alt" data-page="team:${t.id}">${name(t.id)}</button> · ${rating(t)}/100 · ${price(cfg.budget-t.purse)} spent · ${price(t.purse)} left · ${roles(t).map(([k,v])=>k+' '+v.length).join(' / ')} · ${owned(t).map(x=>x.profile.name).join(', ')||'Empty squad'}</div>`).join('')
+   ranked.map(t=>`<div class="item"><button class="alt" data-page="team:${t.id}">${name(t.id)}</button> · ${rating(t)}/100 · ${price((t.budget??cfg.budget)-t.purse)} spent · ${price(t.purse)} left · ${roles(t).map(([k,v])=>k+' '+v.length).join(' / ')} · ${owned(t).map(x=>x.profile.name).join(', ')||'Empty squad'}</div>`).join('')
   if(s.status==='COMPLETED'){
    $('results').insertAdjacentHTML('beforeend',ranked.map(t=>'<button class="alt" data-page="team:'+t.id+'">'+name(t.id)+' · '+(t.squad.needed?'Incomplete · need '+t.squad.needed:t.squad.valid?'Valid squad':'Outside IPL limits')+'</button>').join(' '))
    report(s,price,name,owned)
@@ -379,10 +487,10 @@ function objective(t){
  const list=owned(t)
  return {india:'Indian batters '+list.filter(x=>x.profile.country==='India'&&x.profile.role==='BATTER').length+'/3',
   balance:'Roles covered '+roles(t).filter(r=>r[1].length).length+'/4',allround:'All-rounders '+roles(t)[2][1].length+'/2',
-  save:'Keep at least 20% of your purse '+(t.purse>=s.settings.budget/5?'✓':'✕')}[s.objective]
+  save:'Keep at least 20% of your purse '+(t.purse>=(t.budget??s.settings.budget)/5?'✓':'✕')}[s.objective]
 }
 function desk(){
- const t=team($('squad').value),items=owned(t),spent=s.settings.budget-t.purse,top=items.reduce((m,h)=>!m||h.amount>m.amount?h:m,null)
+ const t=team($('squad').value),items=owned(t),spent=(t.budget??s.settings.budget)-t.purse,top=items.reduce((m,h)=>!m||h.amount>m.amount?h:m,null)
  $('detail').innerHTML=`<h3>${rating(t)}/100 strength · ${items.length} players</h3>${price(t.purse)} left · Average ${price(spent/(items.length||1))} · Highest ${top?top.profile.name+' '+price(top.amount):'—'}
   <p>${requirements(items)}</p><p>${roles(t).map(([role,x])=>role+' '+x.length).join(' · ')}</p>`+items.map(h=>'<div>'+h.profile.name+' · '+price(h.amount)+'</div>').join('')
  const f=id=>$(id).value
@@ -422,7 +530,12 @@ async function loadHall(){
 $('toggle').onclick=()=>{flat=!flat;localStorage.arenaFlat=flat?'yes':'no';loadHall()}
 if(code){
  $('home').hidden=true;$('access').hidden=false;$('inviteCode').textContent='Room '+code
+ if(inviteId){
+  $('enter').querySelector('button').textContent='Request to join'
+  seatMessage('Choose your team name and colour. The host must approve your request before you can bid.')
+ }
  if(token)recover(token)
+ else if(localStorage.getItem(pendingKey))checkRequest()
 }else{
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith(key))){
   const id=k.slice(key.length)

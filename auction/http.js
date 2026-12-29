@@ -3,7 +3,7 @@ const path=require('node:path')
 const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
 const streams=new Map(),rates=new Map()
 const clients=['index.html','arena.css','ui.js','audio.mjs','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
-const actions=['create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
+const actions=['inviteSeat','requestSeat','seatStatus','approveSeat','cancelSeat','create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
 function limited(key,max,ms){
  const now=Date.now()
  let b=rates.get(key)
@@ -55,7 +55,7 @@ module.exports=async function handle(req,res){
   const {code='',action,value={},token=''}=JSON.parse(raw)||{}
   if(!actions.includes(action)||typeof code!=='string'||typeof token!=='string'||!value||typeof value!=='object')return send(400,{error:'Invalid action'})
   const ip=req.socket.remoteAddress
-  if(limited(ip,300,1000)||(action==='create'&&limited(ip+'create',30,60000))||
+  if(limited(ip,300,1000)||(['create','requestSeat'].includes(action)&&limited(ip+'create',30,60000))||
    (action==='chat'&&limited('chat:'+token,5,5000))||
    (['bid','pass','bookmark'].includes(action)&&limited(token,6,1000)))return send(429,{error:'Slow down and retry'})
   const result=await db.run(code,token,action==='watch'?'state':action,value)

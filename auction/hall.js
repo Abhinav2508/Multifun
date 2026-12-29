@@ -147,22 +147,28 @@ export function hall(canvas,onTeam){
  halo.rotation.x=-Math.PI/2;halo.visible=false;scene.add(halo)
  const spot=new T.SpotLight(0x60ffbb,65,12,.48,.5)
  spot.target=halo;scene.add(spot)
+ const carpet=mesh(scene,disc,'#161934',0,-.09,2,1,.17,1)
+ const tracks=new T.Group()
+ scene.add(tracks)
  function layout(count){
+  for(const ring of tracks.children)ring.geometry.dispose()
+  tracks.clear()
   positions=seating(count)
   const r=positions[0].radius
   stage.position.z=-r*.76
-  mesh(scene,disc,'#161934',0,-.09,2,(r+2)*2,.17,(r+2)*2)
+  carpet.scale.x=carpet.scale.z=(r+2)*2
   for(let j=0;j<3;j++){
    const arc=new T.Mesh(new T.RingGeometry(r+2.4+j*1.6,r+2.46+j*1.6,96),light('#303958'))
-   arc.rotation.x=-Math.PI/2;arc.position.set(0,.005,2);scene.add(arc)
+   arc.rotation.x=-Math.PI/2;arc.position.set(0,.005,2);tracks.add(arc)
   }
   wide.set(0,12+r*1.05,12+r*1.46)
   center.set(0,.5,1.65)
-  eye.copy(wide);target.copy(center)
   for(const [radius,width,color] of [[r+1.4,.09,trim],[r-2.6,.05,brass],[3.7,.09,trim],[3.5,.025,brass]]){
    const ring=new T.Mesh(new T.RingGeometry(radius,radius+width,96),color)
-   ring.rotation.x=-Math.PI/2;ring.position.set(0,.01,2);scene.add(ring)
+   ring.rotation.x=-Math.PI/2;ring.position.set(0,.01,2);tracks.add(ring)
   }
+  if(seats.length)return
+  eye.copy(wide);target.copy(center)
   mesh(scene,disc,'#262753',0,.035,2,6.9,.08,6.9)
   // Inlaid centre medallion faces the overhead and wide cameras.
   const floor=group(scene,0,.09,2)
@@ -233,7 +239,7 @@ export function hall(canvas,onTeam){
    halo.position.set(seat.g.position.x,.04,seat.g.position.z)
   }
   const title='#'+String(t.number).padStart(2,'0')+' '+t.name
-  const cash=price(t.purse),spent=price(s.settings.budget-t.purse)
+  const cash=price(t.purse),spent=price((t.budget??s.settings.budget)-t.purse)
   const detail=a.total+'/25 · '+a.indian+' IND · '+a.foreign+' OS · '+a.slots+' slots'
   seat.badge(state==='PASS'?'#862439':state==='WON'?'#804714':hot?'#00614e':navy,[
    [title,85,.29,'white'],[state+'   '+cash,68,.76,state==='WON'?gold:mint]])
@@ -394,6 +400,15 @@ export function hall(canvas,onTeam){
   const g=s.progress
   leader=s.teams.findIndex(t=>t.id===g.leader)
   spot.visible=halo.visible=false
+  const resized=positions&&positions.length!==s.teams.length
+  if(resized){
+   layout(s.teams.length)
+   seats.forEach(({g},i)=>{
+    const {x,z,yaw}=positions[i]
+    g.position.set(x,.07,z);g.rotation.y=yaw
+   })
+   if(view!=='free')focus(view)
+  }
   if(!positions){
    mySeat=Math.max(0,s.teams.findIndex(t=>t.id===s.me))
    layout(s.teams.length)

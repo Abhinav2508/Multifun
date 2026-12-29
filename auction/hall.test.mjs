@@ -81,6 +81,20 @@ for(let count=2;count<=10;count++){
    if(mode==='top')for(const g of desks)visible(g.position)
   }
   update.focus('wide');draw()
+  if(count===2){
+   s.status='PAUSED'
+   for(let size=3;size<=10;size++){
+    teams.push({...teams[0],id:String(size-1),number:size})
+    refresh()
+    const live=scene.children.filter(g=>g.isGroup&&g.position.y===.07)
+    assert.equal(live.length,size)
+    seating(size).forEach(({x,z},i)=>{
+     assert.equal(live[i].position.x,x)
+     assert.equal(live[i].position.z,z)
+     visible(live[i].position)
+    })
+   }
+  }
  }
 }
 console.log('PASS 2-10 team desk spacing, seated delegates, framing, confirmed bids and camera modes')

@@ -44,7 +44,7 @@ export function report(s,price,name,owned){
   return n?s.teams.filter(t=>value(t)===n).map(t=>name(t.id)).join(', ')+' · '+format(n):'—'
  }
  const rows=[['Highest purchase',purchase(sales[0])],['Lowest purchase',purchase(sales.at(-1))],
-  ['Most active bidder',best(t=>t.bidCount,n=>n+' bids')],['Highest spend',best(t=>s.settings.budget-t.purse,price)],
+  ['Most active bidder',best(t=>t.bidCount,n=>n+' bids')],['Highest spend',best(t=>(t.budget??s.settings.budget)-t.purse,price)],
   ['Largest purse',best(t=>t.purse,price)]]
  $('analytics').innerHTML='<h3>Market report</h3><div class="metrics">'+rows.map(([title,v])=>'<div><small>'+title+'</small><br>'+v+'</div>').join('')+'</div>'
  if(s.status==='COMPLETED'){

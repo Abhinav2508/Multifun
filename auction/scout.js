@@ -127,7 +127,7 @@ export function scout(price,act,note){
   if((r.BOWLER||0)<(s.plan.targets?.BOWLER??4))tags.push('Below bowling target')
   return '<strong style="border-left:5px solid '+t.color+';padding-left:8px">#'+t.number+' '+t.name+'</strong>'+
    '<p>'+a.total+'/25 · '+a.indian+' Indian · '+a.foreign+'/8 overseas<br>'+a.slots+' open slots · '+a.foreignSlots+' overseas slots<br>'+
-   price(s.settings.budget-t.purse)+' spent · '+price(t.purse)+' left<br>Per open slot '+(a.slots?price(t.purse/a.slots):'—')+'</p>'+
+   price((t.budget??s.settings.budget)-t.purse)+' spent · '+price(t.purse)+' left<br>Per open slot '+(a.slots?price(t.purse/a.slots):'—')+'</p>'+
    '<div class="figures">'+targetKeys.map(k=>'<span>'+names[k]+' '+(r[k]||0)+'</span>').join('')+'</div>'+
    '<progress aria-label="Minimum squad progress" max="18" value="'+Math.min(a.total,18)+'"></progress>'+
    Math.min(100,Math.floor(a.total/18*100))+'% of minimum · '+tags.join(' · ')+(s.settings.ipl?'':' · Legacy rules')
