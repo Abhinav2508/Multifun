@@ -1,3 +1,4 @@
+import {auctionAudio} from './audio.mjs'
 import {scout} from './scout.js'
 import {roomChat} from './chat.js'
 import {strategy,card,requirements,report,status} from './desk.js'
@@ -9,6 +10,7 @@ let code=location.pathname.split('/')[2]?.toUpperCase(),token=code&&localStorage
 let s,players=[],offset=0,busy=false,watching=false,syncing=false,dirty=false,connected=false
 let scene,flat=localStorage.arenaFlat==='yes',loading=false,lastClock='',message
 const team=id=>s.teams.find(t=>t.id===id)
+const audio=auctionAudio(note)
 const chat=roomChat(request,team)
 const name=id=>esc(team(id)?.name||'—')
 const g=()=>s.progress
@@ -20,6 +22,7 @@ function note(text){
 }
 function network(ok){
  connected=ok
+ if(!ok)audio.silence()
  $('network').textContent=ok?'● Connected':'Reconnecting…'
 }
 async function request(action,value,secret=token){
@@ -155,8 +158,73 @@ function bid(){
 }
 $('bid').onclick=bid
 $('quickBid').onclick=bid
+// Preferences are local to this device. Never send a shortcut as a separate game action.
+$('quality').value=localStorage.arenaQuality||'medium'
+$('shortcuts').checked=localStorage.arenaKeys==='on'
+$('shortcuts').onchange=()=>localStorage.arenaKeys=$('shortcuts').checked?'on':'off'
+function settings(show){
+ $('preferences').hidden=!show
+ $('settingsToggle').setAttribute('aria-expanded',String(show))
+ if(show)$('closePreferences').focus()
+ else $('settingsToggle').focus({preventScroll:true})
+}
+$('settingsToggle').onclick=()=>settings($('preferences').hidden)
+$('closePreferences').onclick=()=>settings(false)
+const full=$('fullscreen')
+full.hidden=!document.fullscreenEnabled
+full.onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen()
+  else await document.documentElement.requestFullscreen()
+ }catch{note('Full screen unavailable on this device.')}
+}
+document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement?'Exit full screen':'Full screen')
+function togglePanel(button,style){
+ $(button).onclick=()=>{
+  const hidden=$('room').classList.toggle(style)
+  $(button).setAttribute('aria-expanded',String(!hidden))
+ }
+}
+togglePanel('collapseNav','narrow')
+togglePanel('collapseIntel','expanded')
+function more(show){
+ $('room').classList.toggle('more',show)
+ $('moreTools').setAttribute('aria-expanded',String(show))
+}
+$('moreTools').onclick=()=>more(!$('room').classList.contains('more'))
+$('room').addEventListener('click',e=>{
+ const page=e.target.closest('[data-page]')?.dataset.page
+ const chatButton=e.target.closest('#chatToggle,#liveChat,#mobileChat')
+ if(!page&&!chatButton&&!e.target.closest('#settingsToggle,#moreTools,[data-team],#hall'))return
+ if(!e.target.closest('#moreTools'))more(false)
+ if(!$('preferences').hidden&&!e.target.closest('#settingsToggle'))settings(false)
+ if(!$('chatPanel').hidden&&!chatButton)$('chatClose').click()
+ if(!$('scout').hidden&&!page)toolsPanel.open('hall')
+ if(page==='hall')window.scrollTo(0,0)
+},true)
+let muted=[]
 document.addEventListener('keydown',e=>{
- if(e.code==='Space'&&!e.repeat&&s&&!['INPUT','SELECT','TEXTAREA','SUMMARY'].includes(e.target.tagName)&&!$('play').hidden&&(!e.target.closest('button')||e.target.id==='bid')){e.preventDefault();bid()}
+ if(!s||e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.defaultPrevented)return
+ if(e.key==='Escape'){
+  if(!$('preferences').hidden)settings(false)
+  else if(!$('chatPanel').hidden)$('chatClose').click()
+  else if(!$('scout').hidden)toolsPanel.open('hall')
+  more(false);return
+ }
+ if(!$('shortcuts').checked||e.target.isContentEditable||e.target.closest('input,select,textarea,summary,[role="textbox"]'))return
+ const key=e.key.toLowerCase()
+ const actions={c:'chatToggle',f:'fullscreen'}
+ const panels={t:'mine',w:'watch',d:'directory'}
+ if(actions[key])$(actions[key]).click()
+ else if(panels[key])$('browse').querySelector('[data-page='+panels[key]+']')?.click()
+ else if(key==='m'){
+  const on=[$('music'),$('voice')].filter(b=>b.getAttribute('aria-pressed')==='true')
+  for(const b of on.length?on:muted)b.click()
+  muted=on
+ }else if(!$('play').hidden&&$('preferences').hidden&&$('chatPanel').hidden&&$('scout').hidden){
+  if(key==='b'||(e.code==='Space'&&!e.target.closest('button,a'))){e.preventDefault();$('bid').click()}
+  if(key==='p')$('pass').click()
+ }
 })
 function button(action,text){return `<button class="alt" data-action="${action}">${text}</button>`}
 $('room').addEventListener('click',e=>{
@@ -166,6 +234,10 @@ $('room').addEventListener('click',e=>{
  act(a,{ready:!team(s.me).ready,id:$('transfer')?.value})
 })
 let lastProfile='',lastBid='',lastAnnouncement=''
+// Keep the drawers above the actual dock height, including larger system text.
+new ResizeObserver(([entry])=>{
+ if(entry.contentRect.height)document.body.style.setProperty('--dock',entry.target.offsetHeight+'px')
+}).observe(document.querySelector('.bidBar'))
 const toolsPanel=scout(price,act,note)
 const updateWatchlist=strategy(()=>s,price,act)
 $('pass').onclick=()=>act('pass',{pos:g().pos})
@@ -235,8 +307,12 @@ function present(me){
  $('tape').innerHTML=s.bids.map(x=>'<div>'+name(x.bidder)+' · '+price(x.amount)+'</div>').join('')
  $('mine').innerHTML='<small>Your team · #'+me.number+'</small><h2>'+name(s.me)+'</h2><b>'+price(me.purse)+'</b> remaining<p>Private objective · '+objective(me)+'</p>'
  $('bid').textContent=paused?'Paused':!open?phase:passed?'Passed':lot.leader===me.id?'You lead':me.purse<next()?'Not enough funds':'BID '+price(next())+' ↑'
- $('pass').textContent=passed?'PASSED · THIS PLAYER ONLY':'PASS ON THIS PLAYER'
+ $('pass').textContent=passed?'Passed':'Pass'
+ $('pass').title='Passing locks bids for this player only.'
  if(open&&!paused&&!passed&&lot.leader!==s.me&&status(me,s,next())!=='Eligible')$('bid').textContent=status(me,s,next())
+ $('myBudget').textContent=price(me.purse)+' left  |  '+me.squad.total+'/25'
+ $('myBudget').setAttribute('aria-label','My team: '+price(me.purse)+' left, '+me.squad.total+' of 25 players')
+ $('liveName').textContent=phase==='INTERMISSION'?'Set complete':p?.name||'Mystery player'
  $('mine').dataset.page='mine'
  $('mine').insertAdjacentHTML('beforeend','<button class="alt" data-page="mine">My squad · '+me.squad.total+'/25</button>')
  const risk=lot.leader===s.me?lot.amount:next()
@@ -246,6 +322,9 @@ function present(me){
 function render(){
  const host=s.me===s.host,me=team(s.me),lobby=s.status==='LOBBY',done=['COMPLETED','CANCELLED'].includes(s.status)
  toolsPanel.update(s)
+ document.body.classList.toggle('liveArena',!lobby&&!done)
+ const holder=lobby||done?$('title').parentElement:$('preferences')
+ if($('copy').parentElement!==holder)holder.append($('copy'),$('key'))
  $('title').textContent=s.title
  $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
  $('quickLot').hidden=lobby||done
@@ -312,8 +391,10 @@ function desk(){
 }
 $('stats').oninput=desk
 function clock(){
- if(!s||$('play').hidden)return
+ if(!s)return
  const time=left()
+ if(connected)audio.update(s,time)
+ if($('play').hidden)return
  const blocked=!connected||busy||!time||s.status!=='RUNNING'||g().phase!=='OPEN'||s.me===g().leader||g().passed?.includes(s.me)
  $('pass').disabled=!!blocked
  $('bid').disabled=!!blocked||status(team(s.me),s,next())!=='Eligible'
@@ -328,13 +409,14 @@ function clock(){
 }
 setInterval(clock,100)
 async function loadHall(){
+ $('room').classList.toggle('flat',flat)
  $('camera').hidden=flat;$('hall').hidden=flat;$('toggle').textContent=flat?'Try 3D':'Use 2D'
  if(flat||loading)return
  loading=true
  try{
   scene??=(await import('./hall.js')).hall($('hall'),id=>toolsPanel.open('team:'+id))
   scene(s,left(),price)
- }catch{flat=true;$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
+ }catch{flat=true;$('room').classList.add('flat');$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
  finally{loading=false}
 }
 $('toggle').onclick=()=>{flat=!flat;localStorage.arenaFlat=flat?'yes':'no';loadHall()}

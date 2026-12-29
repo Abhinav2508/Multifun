@@ -43,6 +43,10 @@ details{margin:16px 0}summary{cursor:pointer}
 #play{gap:16px;grid-template-columns:minmax(0,2.7fr) minmax(280px,1fr)}
 #play .stage{padding:16px;background:linear-gradient(155deg,#222847,#19192f)}
 #play.marquee .stage{border-color:#f5c46685;background:radial-gradient(ellipse at top left,#52343e,#201d37 53%)}
+#room>.soundBar{justify-content:flex-start;gap:6px}
+.soundBar button{font-size:14px;padding:8px 10px}
+.soundBar button[aria-pressed=true]{background:#beff74;color:#101226}
+.soundBar #musicLevel{width:96px;min-width:58px;flex:0 1 96px;padding:0;margin:0;accent-color:#beff74}
 #room>.row{margin:0 0 8px}
 #play aside{gap:10px}
 #mine,#teams{padding:14px}
@@ -162,3 +166,139 @@ progress{accent-color:#7bedd6;display:block;width:100%;height:9px;margin:3px 0}
 #camera:has([data-view="free"][aria-pressed="true"])+#hall{touch-action:none;cursor:grab}
 #camera:has([data-view="free"][aria-pressed="true"])+#hall:active{cursor:grabbing}
 #hall:focus-visible{outline:3px solid #ffce70}
+
+/* Live hall shell. The dock stays outside all scrolling panels. */
+#mobileNav,.viewTools{display:none}
+#preferences{position:fixed;top:12px;right:12px;width:min(400px,100vw - 24px);max-height:calc(100dvh - 24px);z-index:9;overflow:auto;box-shadow:0 16px 60px #0009}
+.roomHead #title{margin-right:auto;font-size:22px}
+.roomHead button,#preferences button{font-size:14px;padding:9px 13px}
+#preferences .soundBar{margin:14px 0}
+#preferences .soundBar #musicLevel{flex:1}
+body.liveArena{--nav:0px;--dock:100px;--line:#ffffff1c;--panel:#171b30;max-width:1800px;padding:0 16px calc(var(--nav) + var(--dock) + 22px);background:radial-gradient(ellipse at 35% 0,#202145,transparent 60%),#0b0e1b}
+.liveArena .mast{padding:7px 0;margin-bottom:2px}
+.liveArena #room{display:grid;grid-template-columns:156px minmax(0,1fr);gap:12px}
+.liveArena #room>*{min-width:0}
+.liveArena #room>.roomHead,.liveArena #controls,.liveArena #stats{grid-column:1/-1;margin:0}
+.liveArena #browse{position:sticky;top:10px;align-self:start;flex-direction:column;border:1px solid var(--line);padding:8px;border-radius:18px;background:#14172a;max-height:calc(100dvh - var(--dock) - 24px)}
+.liveArena #browse button{background:transparent;text-align:left;border-color:transparent;margin:0;color:#d4daed;min-height:44px}
+.liveArena #browse button:hover,.liveArena #browse button[aria-current]{background:#304047;color:#90ffe1;border-color:#7bedd650}
+.liveArena #play{grid-template-columns:minmax(0,1fr) clamp(270px,23vw,380px);gap:12px}
+.liveArena #play .stage,.liveArena #intel section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px}
+.liveArena #play .stage{position:relative;background:linear-gradient(145deg,#202744,#111526)}
+.liveArena #intel{min-width:0;max-height:calc(100dvh - var(--dock) - 150px);overflow:auto;grid-auto-rows:max-content}
+.liveArena #profile h2{font-size:24px;overflow-wrap:anywhere}
+.liveArena #watchCurrent{float:none}
+.liveArena #profile .avatar{width:42px;height:42px;line-height:42px;background:#9affde}
+.liveArena #upcoming{max-height:none}
+.liveArena #upcoming button.pick{border-radius:12px;background:#0c1226;border-color:var(--line);padding:12px}
+.liveArena #upcoming button.pick:hover{border-color:#8cf1d1}
+.liveArena #hall{display:block;height:clamp(250px,calc(100dvh - var(--dock) - 302px),72dvh);aspect-ratio:auto;background:#11132c}
+.liveArena #camera{flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding:4px}
+.liveArena #camera button,.liveArena .viewTools button{white-space:nowrap;margin:0;background:#303854;color:#eef3ff;font-size:13px;border-radius:9px;padding:8px}
+.liveArena #camera button[aria-pressed=true]{color:#9dffe5;border-color:#7bedd6;background:#193c40}
+.liveArena #call{color:#ffdd8d;background:#0e1427;margin:8px 0}
+.liveArena #liveChat,.liveArena #quickQueue,.liveArena #quickLot{display:none}
+.liveArena #deskReadout{margin-top:6px}
+.liveArena .viewTools{display:flex;position:absolute;right:90px;top:16px;gap:4px}
+.liveArena .stage>.row:first-child{padding-right:0}
+.liveArena #status{max-width:calc(100% - 262px)}
+.liveArena #room.narrow{grid-template-columns:minmax(0,1fr)}
+.liveArena #room.narrow #browse,.liveArena #room.expanded #intel{display:none}
+.liveArena #room.expanded #play{grid-template-columns:minmax(0,1fr)}
+.liveArena #room.expanded #hall{height:calc(100dvh - var(--dock) - 270px);min-height:320px}
+.liveArena #room.flat #intel{max-height:none}
+.liveArena .bidBar{position:fixed;inset:auto 0 var(--nav);z-index:6;margin:0;padding:10px max(16px,calc((100vw - 1710px)/2)) calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(100px,1fr) auto minmax(170px,1.1fr) minmax(260px,1.4fr);gap:10px;align-items:center;border-radius:0;background:#101526fa;border-top:1px solid #7bedd655;box-shadow:0 -10px 35px #06081466}
+.liveArena .bidBar>*{min-width:0}
+.liveArena #myBudget{font-size:14px;color:#96eddc;background:#1c303c;margin:0}
+.liveArena #counts{grid-column:1/4;grid-row:2}
+.liveArena .actions{grid-column:4;grid-row:1/3;grid-template-columns:1fr 2fr;margin:0}
+.liveArena .actions #pass{grid-column:1;grid-row:1;background:#442536;border-color:#ae516c;color:#ffd5db;font-size:16px}
+.liveArena .actions #bid{grid-column:2;background:#a8f76e;color:#0d1b18;font-size:19px}
+.liveArena #leader{min-width:0;flex:1;font-size:14px}
+.liveArena #leader button,.liveArena #leader .stamp{padding:2px 4px;margin:0;font-size:14px}
+.liveArena #leader button,.liveArena #liveName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+.liveArena #scout,.liveArena #preferences,.liveArena #chatPanel{top:8px;bottom:auto;max-height:calc(100dvh - var(--dock) - var(--nav) - 18px);z-index:5}
+.liveArena #notice{z-index:10}
+html:has(.liveArena){scroll-padding-bottom:200px}
+@media(max-width:1099px){
+ body.liveArena{--nav:calc(52px + env(safe-area-inset-bottom));padding-inline:8px}
+ .liveArena #room,.liveArena #room.narrow{grid-template-columns:minmax(0,1fr);gap:6px}
+ .liveArena #mobileNav{position:fixed;inset:auto 0 0;height:var(--nav);display:grid;grid-template-columns:repeat(5,1fr);z-index:7;background:#141a31;padding-bottom:env(safe-area-inset-bottom)}
+ #mobileNav button{padding:0 3px;margin:0;background:transparent;border:none;color:#d5dff4;font-size:14px}
+ #mobileNav button[aria-expanded=true],#mobileNav button[aria-current]{color:#95ffe0;background:#1b3844}
+ .liveArena #browse,.liveArena #room.narrow #browse{display:none}
+ .liveArena #room.more #browse{display:grid;grid-template-columns:1fr 1fr;position:fixed;top:auto;bottom:calc(var(--dock) + var(--nav));left:6px;right:6px;max-height:calc(100dvh - var(--nav) - var(--dock) - 12px);z-index:8}
+ .liveArena #collapseNav{display:none}
+ .liveArena #status{max-width:calc(100% - 196px)}
+ .liveArena #intel{max-height:none}
+ .liveArena #hall{height:clamp(260px,46dvh,540px)}
+ .liveArena #scout{top:auto;bottom:calc(var(--dock) + var(--nav));border-radius:18px 18px 0 0;margin:0}
+ .liveArena .bidBar{padding:6px 9px;gap:4px 9px}
+ .liveArena #counts{display:none}
+ .liveArena .actions{grid-row:1}
+}
+@media(max-width:940px){
+ .liveArena #play{grid-template-columns:minmax(0,1fr)}
+ .liveArena #upcoming{display:flex;overflow-x:auto;gap:10px;scroll-snap-type:x mandatory}
+ .liveArena #upcoming>small{display:none}
+ .liveArena #upcoming button.pick{flex:0 0 min(252px,85%);scroll-snap-align:start}
+ .liveArena #upcoming button:last-child{flex:none;scroll-snap-align:end}
+ .liveArena .bidBar{grid-template-columns:minmax(0,1fr) auto}
+ .liveArena .actions{grid-row:3;grid-column:1/-1}
+ .liveArena .bidBar>.row{grid-column:1/-1;flex-wrap:nowrap}
+ .liveArena #timer{font-size:22px}
+ .liveArena #myBudget{padding:4px 8px;font-size:13px}
+ .liveArena #leader .raise{display:flex;align-items:center}
+ .liveArena #hall{height:clamp(210px,71vw,430px)}
+ .liveArena #room.expanded #hall{height:52dvh}
+ .liveArena .roomHead #chatToggle{display:none}
+ .liveArena #room>.roomHead{gap:7px}
+ .roomHead #title{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+ .roomHead button{font-size:13px;padding:8px}
+ .liveArena #camera button{min-height:42px}
+ .liveArena #play .stage{padding:8px}
+ .liveArena .viewTools{top:12px;right:82px}
+ .liveArena #status{font-size:10px}
+ .liveArena .mast #network{width:auto}
+}
+@media(max-height:540px) and (orientation:landscape){
+ body.liveArena{--nav:42px}
+ .liveArena .bidBar{grid-template-columns:1fr 1.1fr 1.3fr 1.8fr;gap:5px}
+ .liveArena .bidBar>.row,.liveArena .actions{grid-row:1;grid-column:auto}
+ .liveArena .actions #bid,.liveArena .actions #pass{font-size:14px;min-height:42px;padding:4px}
+ .liveArena #myBudget{padding:3px;font-size:12px}
+ .liveArena #room #hall{height:calc(100dvh - var(--nav) - var(--dock) - 10px);min-height:150px}
+ .liveArena #messages{height:16dvh}
+}
+@media(prefers-reduced-motion:no-preference){
+ .liveArena #scout:not([hidden]),#preferences:not([hidden]){animation:drawerIn .18s ease-out}
+ @keyframes drawerIn{from{transform:translateY(16px);opacity:.35}}
+}
+
+body.liveArena .mast{margin:0;padding:4px 0}
+.liveArena #title{margin:0 auto 0 0}
+.liveArena #setBar{font-size:14px}
+.liveArena #setBar>.hint,.liveArena #setBar>span{display:none}
+.liveArena #camera{scrollbar-width:none}
+.liveArena #camera button{font-size:12px;padding:6px}
+.liveArena .roomHead{min-height:50px}
+.liveArena #profile .badge{float:right;margin-top:6px}
+.liveArena #profile .identity{clear:both}
+.liveArena #notice{top:0}
+@media(min-width:941px){
+ .liveArena .mast{position:absolute;width:360px;border:0}
+ .liveArena .roomHead{padding-left:372px}
+ .liveArena .roomHead #title{min-width:0;flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+ .liveArena #intel{max-height:calc(100dvh - var(--dock) - 78px)}
+ .liveArena #room.expanded #hall{height:calc(100dvh - var(--dock) - 276px);min-height:250px}
+}
+@media(max-width:940px){
+ .liveArena #camera button{font-size:13px;padding-inline:10px}
+ .liveArena #room.expanded #hall{min-height:210px}
+ @media(orientation:portrait){.liveArena #room:not(.flat) #hall{max-height:max(195px,calc(100dvh - var(--dock) - var(--nav) - 245px))}}
+}
+@media(max-width:380px){
+ .liveArena .mast .brand{font-size:16px}
+ .liveArena .mast .brand:before{display:none}
+ .liveArena #status{max-width:calc(100% - 170px)}
+}

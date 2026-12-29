@@ -1,23 +1,41 @@
 import * as T from './three.module.js'
 
+// Local +Z points from each chair across its desk toward the auction floor.
+export function seating(count){
+ const span=Math.min(270,145+(count-2)*22)*Math.PI/180
+ const gap=span/(count-1)
+ const radius=Math.max(7,2.65/Math.tan(gap/2)+1.95)
+ return Array.from({length:count},(_,i)=>{
+  const angle=i*gap-span/2
+  return {x:radius*Math.sin(angle),z:2+radius*Math.cos(angle),yaw:angle+Math.PI,radius}
+ })
+}
+
 // Shared low-poly geometry. Render on updates and during paddle motion only.
 export function hall(canvas,onTeam){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,2,.1,100)
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const mobile=matchMedia('(max-width: 800px)').matches
  const wide=new T.Vector3(0,9,18),center=new T.Vector3(0,2.3,0)
  const eye=wide.clone(),aim=center.clone(),target=center.clone()
  camera.position.copy(wide);camera.lookAt(center)
- renderer.shadowMap.enabled=!mobile
+ const quality=document.getElementById('quality')
+ function graphics(){
+  const high=quality.value==='high'
+  renderer.shadowMap.enabled=high
+  renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.75:quality.value==='low' ? .75:1.15))
+  resize()
+ }
+ quality.onchange=()=>{localStorage.arenaQuality=quality.value;graphics()}
  renderer.shadowMap.type=T.PCFShadowMap
  scene.background=new T.Color(0x11132c)
  const sun=new T.DirectionalLight(0xffede1,2.2)
  sun.position.set(4,12,7)
  sun.castShadow=true
  sun.shadow.mapSize.set(1024,1024)
- Object.assign(sun.shadow.camera,{left:-13,right:13,top:11,bottom:-11})
+ Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20})
  sun.shadow.normalBias=.025
  scene.add(sun,new T.HemisphereLight(0xddefff,0x8273be,1.9))
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,mobile?9:14,mobile?7:10),disc=new T.CylinderGeometry(.5,.5,1,24)
@@ -61,15 +79,16 @@ export function hall(canvas,onTeam){
  const mint='#8cf1d1',gold='#ffbd52',navy='#17182e'
  const light=color=>new T.MeshBasicMaterial({color})
  const trim=light('#67f9ff'),brass=light(gold)
- mesh(scene,cube,'#25233e',0,-.24,0,36,.45,26)
- mesh(scene,cube,'#161836',0,4,-6,29,13,.5)
+ mesh(scene,cube,light('#101329'),0,-.24,0,200,.45,200)
+ const stage=group(scene,0,0,-9)
+ mesh(stage,cube,'#161836',0,4,-6,29,13,.5)
  // Three curved risers and illuminated apron.
  for(let i=0;i<3;i++){
-  mesh(scene,disc,'#302a61',0,.12+i*.25,-4.4,18-i*1.2,.25,10-i*.85)
-  mesh(scene,disc,i===2?brass:trim,0,.23+i*.25,-4.4,18.02-i*1.2,.035,10.02-i*.85)
+  mesh(stage,disc,'#302a61',0,.12+i*.25,-4.4,18-i*1.2,.25,10-i*.85)
+  mesh(stage,disc,i===2?brass:trim,0,.23+i*.25,-4.4,18.02-i*1.2,.035,10.02-i*.85)
  }
  for(const sign of [-1,1]){
-  const wing=group(scene,sign*9,0,-3.3)
+  const wing=group(stage,sign*9,0,-3.3)
   wing.rotation.y=-sign*.56
   mesh(wing,cube,navy,0,4,0,6.8,11,.5)
   for(let i=-3;i<=3;i++){
@@ -81,14 +100,14 @@ export function hall(canvas,onTeam){
   const beam=new T.MeshBasicMaterial({color:0x6fb9ff,transparent:true,opacity:.10,depthWrite:false})
   for(let i=0;i<3;i++){
    const x=sign*(5.5+i*1.7)
-   mesh(scene,disc,trim,x,7.3,-3,.56,.25,.56)
-   const cone=mesh(scene,new T.CylinderGeometry(.13,1.25,7.3,12,1,true),beam,x-sign*1.1,3.86,-2.9,1,1,1)
+   mesh(stage,disc,trim,x,7.3,-3,.56,.25,.56)
+   const cone=mesh(stage,new T.CylinderGeometry(.13,1.25,7.3,12,1,true),beam,x-sign*1.1,3.86,-2.9,1,1,1)
    cone.rotation.z=-sign*.32
   }
  }
- mesh(scene,cube,navy,0,4.48,-5.42,11.5,4.9,.5)
- for(const y of [2.09,6.87])mesh(scene,cube,brass,0,y,-5.14,11.45,.06,.1)
- const led=display(scene,0,4.48,-5.12,11.2,4.5)
+ mesh(stage,cube,navy,0,4.48,-5.42,11.5,4.9,.5)
+ for(const y of [2.09,6.87])mesh(stage,cube,brass,0,y,-5.14,11.45,.06,.1)
+ const led=display(stage,0,4.48,-5.12,11.2,4.5)
  const skin=['#ab603f','#ffbc89','#d78152','#804635']
  function person(parent,color,n){
   mesh(parent,ball,color,0,.82,0,.81,1.18,.65)
@@ -101,7 +120,7 @@ export function hall(canvas,onTeam){
   mesh(arm,ball,skin[n%4],0,.7,0,.26,.29,.27)
   return arm
  }
- const auctioneer=group(scene,0,.75,-1.95)
+ const auctioneer=group(stage,0,.75,-1.95)
  const hammer=person(auctioneer,'#9173df',2)
  mesh(hammer,cube,gold,0,.91,0,.08,.54,.08)
  mesh(hammer,cube,'#ae5831',0,1.18,0,.45,.22,.24)
@@ -122,14 +141,33 @@ export function hall(canvas,onTeam){
   }
  })
 
+ let positions,mySeat=0
+ const green=light('#53ffc0'),red=light('#ff5269')
+ const halo=new T.Mesh(new T.RingGeometry(2.75,2.88,64),green)
+ halo.rotation.x=-Math.PI/2;halo.visible=false;scene.add(halo)
+ const spot=new T.SpotLight(0x60ffbb,65,12,.48,.5)
+ spot.target=halo;scene.add(spot)
  function layout(count){
-  const tiers=count>4
-  const rear=tiers?(count<=8?4:6):count
-  const distance=rear===6?26:tiers?23:count<=2?18:20
-  wide.set(0,tiers?14:10,distance)
-  center.set(0,tiers?2.25:2.45,tiers?2.5:.6)
-  if(view==='wide'||view==='bidder'){eye.copy(wide);target.copy(center)}
-  return rear
+  positions=seating(count)
+  const r=positions[0].radius
+  stage.position.z=-r*.76
+  mesh(scene,disc,'#161934',0,-.09,2,(r+2)*2,.17,(r+2)*2)
+  for(let j=0;j<3;j++){
+   const arc=new T.Mesh(new T.RingGeometry(r+2.4+j*1.6,r+2.46+j*1.6,96),light('#303958'))
+   arc.rotation.x=-Math.PI/2;arc.position.set(0,.005,2);scene.add(arc)
+  }
+  wide.set(0,12+r*1.05,12+r*1.46)
+  center.set(0,.5,1.65)
+  eye.copy(wide);target.copy(center)
+  for(const [radius,width,color] of [[r+1.4,.09,trim],[r-2.6,.05,brass],[3.7,.09,trim],[3.5,.025,brass]]){
+   const ring=new T.Mesh(new T.RingGeometry(radius,radius+width,96),color)
+   ring.rotation.x=-Math.PI/2;ring.position.set(0,.01,2);scene.add(ring)
+  }
+  mesh(scene,disc,'#262753',0,.035,2,6.9,.08,6.9)
+  // Inlaid centre medallion faces the overhead and wide cameras.
+  const floor=group(scene,0,.09,2)
+  floor.rotation.x=-Math.PI/2
+  display(floor,0,0,0,5,1.7)('#272951',[['MULTIFUN',146,.3,'white'],['A U C T I O N   A R E N A',54,.74,mint]])
  }
  function delegate(g,t,i,column){
   const x=column*1.52,z=column ? .18 : 0
@@ -151,13 +189,14 @@ export function hall(canvas,onTeam){
   }
   return {arm,personRoot:root}
  }
- function addSeat(t,i,count){
-  const front=i>=rear,k=front?i-rear:i,n=front?count-rear:rear
-  const x=(k-(n-1)/2)*5.22
-  const z=front?7.6:count>4?1.48:2.6
-  const g=group(scene,x,front?0:count>4?1.12:.35,z)
-  g.rotation.y=-x*.009
-  if(!front)mesh(g,cube,'#332c56',0,-g.position.y/2,.5,4.94,g.position.y,2.92)
+ function addSeat(t,i){
+  const {x,z,yaw}=positions[i]
+  const g=group(scene,x,.07,z)
+  g.rotation.y=yaw
+  mesh(g,cube,'#332c56',0,-.035,.55,4.94,.07,2.9)
+  const back=group(g,0,0,-.72)
+  back.rotation.y=Math.PI
+  const badge=display(back,0,1.38,0,3.95,.75)
   delegate(g,t,i,-1)
   const {arm,personRoot}=delegate(g,t,i,0)
   delegate(g,t,i,1)
@@ -173,7 +212,7 @@ export function hall(canvas,onTeam){
    mesh(g,cube,navy,1.52,1.66,1.24,.85,.45,.06).rotation.x=-.22
    mesh(g,cube,t.color,1.52,1.66,1.28,.22,.08,.04)
   }
-  seats.push({arm,g,personRoot,label,band,id:t.id,began:-5000,won:-5000})
+  seats.push({badge,arm,g,personRoot,label,band,id:t.id,began:-5000,won:-5000})
  }
  function board(t,i,s,price){
   const seat=seats[i],g=s.progress,a=t.squad
@@ -185,17 +224,26 @@ export function hall(canvas,onTeam){
   const hot=state==='BIDDING'||state==='WON'
   if(state==='WON'&&seat.state!=='WON')seat.won=performance.now()
   seat.state=state
-  seat.band.material=hot?brass:state==='ACTIVE'?trim:quiet
+  seat.band.material=state==='WON'?brass:hot?green:state==='PASS'?red:state==='ACTIVE'?trim:quiet
+  if(hot){
+   halo.visible=true;halo.material=seat.band.material
+   spot.visible=quality.value!=='low'
+   spot.color.copy(halo.material.color)
+   spot.position.copy(seat.g.position);spot.position.y=7
+   halo.position.set(seat.g.position.x,.04,seat.g.position.z)
+  }
   const title='#'+String(t.number).padStart(2,'0')+' '+t.name
   const cash=price(t.purse),spent=price(s.settings.budget-t.purse)
   const detail=a.total+'/25 · '+a.indian+' IND · '+a.foreign+' OS · '+a.slots+' slots'
+  seat.badge(state==='PASS'?'#862439':state==='WON'?'#804714':hot?'#00614e':navy,[
+   [title,85,.29,'white'],[state+'   '+cash,68,.76,state==='WON'?gold:mint]])
   seat.label(hot?'#55320c':state==='PASS'?'#4a2439':navy,[
    [title,88,.18,'white'],[state+'   '+cash,82,.5,hot?gold:state==='PASS'?'#ffc6cc':mint],
    [detail+' · Spent '+spent,55,.84,'white']])
   seat.readout=title+' · '+state+' · '+detail+' · Purse '+cash+' · Spent '+spent
  }
  const quiet=light('#858595')
- let rear,inspected=-1
+ let inspected=-1
  const strip=document.getElementById('deskReadout')
  function readout(){
   const index=inspected<0?Math.max(0,leader):inspected
@@ -216,6 +264,7 @@ export function hall(canvas,onTeam){
  function mode(name){
   clearTimeout(hold)
   view=name
+  if(name!=='mine'){inspected=-1;readout()}
   for(const button of controls.querySelectorAll('[data-mode]')){
    button.setAttribute('aria-pressed',String(button.dataset.view===view))
   }
@@ -223,12 +272,17 @@ export function hall(canvas,onTeam){
  function panorama(){
   eye.copy(wide);target.copy(center);zoom=1;schedule()
  }
+ function desk(index){
+  const g=seats[index].g
+  target.copy(g.localToWorld(new T.Vector3(0,1.68,.55)))
+  eye.copy(g.localToWorld(new T.Vector3(0,4.6,7.3)))
+  inspected=index;readout();zoom=1
+ }
  function follow(){
   clearTimeout(hold)
   if(leader<0)return panorama()
-  target.copy(seats[leader].g.position);target.y+=1.76;target.z+=.64
-  eye.copy(target).add(new T.Vector3(-target.x*.055,3.25,6.05))
-  zoom=1
+  desk(leader)
+  inspected=-1
   hold=setTimeout(panorama,2850)
   schedule()
  }
@@ -247,19 +301,26 @@ export function hall(canvas,onTeam){
    mode(action==='reset'?'bidder':action)
    panorama()
    if(action==='stage'){
-    eye.set(0,6.3,9);target.set(0,3.66,-4)
+    eye.set(0,6.3,stage.position.z+10);target.set(0,3.66,stage.position.z-4)
+   }else if(action==='mine')desk(mySeat)
+   else if(action==='top'){
+    eye.set(0,37,1.5);target.set(0,0,1.4)
+   }else if(action==='podium'){
+    const g=seats[mySeat].g
+    eye.copy(g.localToWorld(new T.Vector3(0,3.7,2)))
+    target.set(0,3.8,stage.position.z-4)
    }else if(action==='bidder'&&leader>=0)follow()
   }
   schedule()
  }
- function pan(dx,dy){
+ function orbitBy(dx,dy){
   manual()
-  const scale=eye.distanceTo(target)/Math.max(1,canvas.clientHeight)/zoom
-  const x=T.MathUtils.clamp(target.x+dx*scale,-16,16)
-  const y=T.MathUtils.clamp(target.y+dy*scale,.2,7)
-  eye.x+=x-target.x
-  eye.y=Math.max(4.8,eye.y+y-target.y)
-  target.x=x;target.y=y;schedule()
+  const orbit=new T.Spherical().setFromVector3(eye.clone().sub(target))
+  orbit.theta+=dx*.006
+  orbit.phi=T.MathUtils.clamp(orbit.phi+dy*.005,.035,1.22)
+  eye.setFromSpherical(orbit).add(target)
+  eye.y=Math.max(4.6,eye.y)
+  schedule()
  }
  canvas.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0)return
@@ -271,12 +332,12 @@ export function hall(canvas,onTeam){
   const dx=drag.x-e.clientX,dy=e.clientY-drag.y
   if(!dragged&&Math.hypot(dx,dy)<5)return
   dragged=true;drag.x=e.clientX;drag.y=e.clientY
-  pan(dx,dy)
+  orbitBy(dx,dy)
  })
  canvas.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null})
  canvas.addEventListener('keydown',e=>{
   const move={ArrowLeft:[-35,0],ArrowRight:[35,0],ArrowUp:[0,35],ArrowDown:[0,-35]}[e.key]
-  if(move){e.preventDefault();pan(...move)}
+  if(move){e.preventDefault();orbitBy(...move)}
  })
  mode('bidder')
  function schedule(){
@@ -287,7 +348,15 @@ export function hall(canvas,onTeam){
   const elapsed=frameAt?Math.min(90,now-frameAt):16
   const k=reduced?1:1-Math.exp(-elapsed/170)
   frameAt=now
-  camera.position.lerp(eye,k);aim.lerp(target,k);camera.lookAt(aim)
+  // Interpolate the orbit, so switching opposite desks never crosses the focus point.
+  const from=new T.Spherical().setFromVector3(camera.position.clone().sub(aim))
+  const to=new T.Spherical().setFromVector3(eye.clone().sub(target))
+  const turn=to.theta-from.theta
+  from.theta+=Math.atan2(Math.sin(turn),Math.cos(turn))*k
+  from.phi+=(to.phi-from.phi)*k
+  from.radius+=(to.radius-from.radius)*k
+  aim.lerp(target,k)
+  camera.position.setFromSpherical(from).add(aim);camera.lookAt(aim)
   camera.fov+=(baseFov/zoom-camera.fov)*k;camera.updateProjectionMatrix()
   let moving=camera.position.distanceTo(eye)+aim.distanceTo(target)+Math.abs(camera.fov-baseFov/zoom)>.005
   let reaction=0
@@ -315,27 +384,29 @@ export function hall(canvas,onTeam){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   renderer.setSize(w,h,false);camera.aspect=w/h
-  baseFov=Math.max(39,2*Math.atan((rear===6 ? .68 : .60)/camera.aspect)*180/Math.PI)
+  baseFov=Math.max(50,2*Math.atan(.54/camera.aspect)*180/Math.PI)
   camera.fov=baseFov/zoom
   schedule()
  }
  new ResizeObserver(resize).observe(canvas)
- resize()
+ graphics()
  function update(s,time,price){
   const g=s.progress
   leader=s.teams.findIndex(t=>t.id===g.leader)
-  if(!rear){
-   rear=layout(s.teams.length)
+  spot.visible=halo.visible=false
+  if(!positions){
+   mySeat=Math.max(0,s.teams.findIndex(t=>t.id===s.me))
+   layout(s.teams.length)
    camera.position.copy(wide);aim.copy(center);resize()
   }
   const changed=g.pos!==lastLot
   if(changed){
-   lastLot=g.pos;lastAmount=0;inspected=-1
+   lastLot=g.pos;lastAmount=0;inspected=view==='mine'?mySeat:-1
    seats.forEach(seat=>seat.began=-5000)
    if(view==='bidder'){clearTimeout(hold);panorama()}
   }
   s.teams.forEach((t,i)=>{
-   if(!seats[i])addSeat(t,i,s.teams.length)
+   if(!seats[i])addSeat(t,i)
    board(t,i,s,price)
   })
   readout()
@@ -349,7 +420,7 @@ export function hall(canvas,onTeam){
    lastAmount=g.amount
    const confirmed=s.bids[0]
    if(confirmed&&confirmed.bidder===g.leader&&confirmed.amount===g.amount&&s.now-Number(confirmed.at_ms)<2200){
-    inspected=-1;readout()
+    inspected=view==='mine'?mySeat:-1;readout()
     if(view==='bidder')follow()
    }
   }

@@ -2,7 +2,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
 const streams=new Map(),rates=new Map()
-const clients=['index.html','arena.css','ui.js','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
+const clients=['index.html','arena.css','ui.js','audio.mjs','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
 const actions=['create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
 function limited(key,max,ms){
  const now=Date.now()

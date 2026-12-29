@@ -32,7 +32,25 @@
 <form id="enter"><div id="guest"></div><button>Join lobby</button></form>
 <form id="recover"><label>Already on a team? Enter your private recovery key<input type="password" name="key" autocomplete="off" required></label><button class="alt">Reconnect</button></form></section>
 <div hidden id="room">
-<div class="row"><h2 id="title"></h2><div><button id="chatToggle" aria-expanded="false" aria-controls="chatPanel">Room chat</button> <button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button> <a href="/auction">Exit</a></div></div>
+<div class="row roomHead"><h2 id="title"></h2>
+<button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button>
+<button class="alt" id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Room chat</button>
+<button class="alt" id="fullscreen">Full screen</button>
+<button class="alt" id="settingsToggle" aria-controls="preferences" aria-expanded="false">Settings</button>
+<a href="/auction">Exit</a></div>
+<section id="preferences" hidden aria-label="Room settings">
+<div class="row"><strong>Room settings</strong><button class="alt" id="closePreferences">Close</button></div>
+
+<div class="row soundBar" role="group" aria-label="Auction audio">
+<button class="alt" id="music" aria-pressed="true">Music: On</button>
+<input type="range" min="0" max="100" value="40" aria-label="Music volume" id="musicLevel">
+<button class="alt" id="voice" aria-pressed="true">Auctioneer: On</button>
+</div>
+
+<label>Graphics<select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High with shadows</option></select></label>
+<label><input type="checkbox" id="shortcuts"> Enable keyboard shortcuts</label>
+<p class="hint">B bid &middot; P pass &middot; C chat &middot; W watchlist &middot; T my team &middot; D directory &middot; M mute / restore &middot; F full screen &middot; Esc close</p>
+</section>
 <section id="chatPanel" hidden aria-label="Room chat">
 <div class="row"><strong>Room chat</strong><button id="chatClose" class="alt">Close</button></div>
 <div class="hint">All teams see the last 50 messages. Keep recovery keys private.</div>
@@ -44,23 +62,32 @@
 <div class="drawerHead"><div class="row"><h2 id="scoutTitle"></h2><button class="alt" id="closeScout">Close</button></div><div id="quickLot" class="row" hidden><strong id="quickName"></strong><span id="quickTime"></span><button id="quickBid"></button></div></div>
 <div id="scoutFilters"></div><div id="scoutBody"></div></section>
 <div id="lobby"></div>
+<nav id="mobileNav" aria-label="Quick access">
+<button data-page="hall">Hall</button><button data-page="directory">Players</button>
+<button data-page="all">Teams</button><button id="mobileChat" aria-controls="chatPanel" aria-expanded="false">Chat</button>
+<button id="moreTools" aria-controls="browse" aria-expanded="false">More</button></nav>
 <main id="play" hidden><section class="stage">
 <div class="row"><small id="status"></small><div><button class="alt" id="liveChat" aria-controls="chatPanel" aria-expanded="false">Room chat</button> <button class="alt" id="toggle">Use 2D</button></div></div>
+<div class="row viewTools"><button id="collapseNav" class="alt" aria-controls="browse" aria-expanded="true">Menu</button>
+<button id="collapseIntel" class="alt" aria-controls="intel" aria-expanded="true">Player panel</button></div>
 <div id="setBar"></div><button id="quickQueue" class="alt" data-page="queue">Upcoming players</button>
 <div id="camera" role="group" aria-label="Hall camera">
 <button data-mode data-view="bidder" aria-pressed="true">Follow bidder</button>
 <button data-mode data-view="wide">Wide view</button><button data-mode data-view="free">Free camera</button>
+<button data-mode data-view="mine">My table</button>
+<button data-mode data-view="podium">Auctioneer view</button>
+<button data-mode data-view="top">Top view</button>
 <button data-mode data-view="stage">Stage</button>
 <button data-view="out" aria-label="Zoom out">−</button><button data-view="in" aria-label="Zoom in">+</button><button data-view="reset">Reset camera</button></div>
-<canvas hidden id="hall" tabindex="0" aria-label="Auction hall. Drag or use arrow keys to pan. Select a desk to inspect the squad."></canvas>
+<canvas hidden id="hall" tabindex="0" aria-label="Auction hall. Drag or use arrow keys to orbit. Select a desk to inspect the squad."></canvas>
 <div id="deskReadout" aria-label="Franchise desk details"><button class="alt" data-step="-1" aria-label="Previous desk">‹</button><output aria-live="off"></output><button class="alt" data-step="1" aria-label="Next desk">›</button></div>
 <div class="lotControls"><div id="call" role="status"></div>
-<div id="profile"></div>
-<div class="bidBar"><div class="row"><div id="leader"></div><strong id="timer"></strong></div>
+
+<div class="bidBar"><strong id="liveName"></strong><button class="alt" id="myBudget" data-page="mine"></button><div class="row"><div id="leader"></div><strong id="timer"></strong></div>
 <div id="counts"></div><div class="actions"><button id="bid"></button><button class="alt" id="pass" aria-describedby="passHelp">PASS ON THIS PLAYER</button></div></div>
 <div class="hint" id="passHelp">Passing locks bids for this player only. You stay in the auction.</div>
 <div id="warning" role="status"></div><div id="tape"></div></div></section>
-<aside><section id="upcoming"></section><section id="mine"></section><section id="teams"></section></aside></main>
+<aside id="intel"><section id="profile"></section><section id="upcoming"></section><section id="mine"></section><section id="teams"></section></aside></main>
 <section id="controls"></section>
 <section id="results" hidden></section>
 <section id="stats" hidden>

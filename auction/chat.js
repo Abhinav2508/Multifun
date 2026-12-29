@@ -1,12 +1,12 @@
 // Room chat has its own sequence. It must never lock the bid button or advance the lot.
 export function roomChat(request,team){
  const el=id=>document.getElementById(id)
- const toggles=[el('chatToggle'),el('liveChat')]
+ const toggles=[el('chatToggle'),el('liveChat'),el('mobileChat')]
  let trigger=toggles[0]
  const panel=el('chatPanel'),log=el('messages'),input=el('chatInput')
  let latest=0,seen=0,sending=false
  function badge(){
-  for(const toggle of toggles)toggle.textContent='Room chat'+(latest>seen?' ('+(latest-seen)+')':'')
+  for(const toggle of toggles)toggle.textContent=(toggle.id==='mobileChat'?'Chat':'Room chat')+(latest>seen?' ('+(latest-seen)+')':'')
  }
  function show(open){
   panel.hidden=!open

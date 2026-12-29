@@ -22,7 +22,9 @@ export function scout(price,act,note){
  function preview(){
   const active=data.lots.filter(l=>['Current','Upcoming'].includes(l.state))
   const live=active[0]?.state==='Current'
+  const offset=$('upcoming').scrollLeft
   $('upcoming').innerHTML='<small>Upcoming players</small>'+active.slice(0,live?6:5).map((l,i)=>tile(l,['Current','Up next','Following'][i+(live?0:1)]||'Upcoming')).join('')+btn('queue','Full queue')
+  $('upcoming').scrollLeft=offset
  }
  function filterForm(){
   const select=(key,title,values)=>'<select name="'+key+'" aria-label="'+title+'"><option value="">'+title+'</option>'+options(values)+'</select>'
@@ -68,6 +70,10 @@ export function scout(price,act,note){
   body.innerHTML=contents[key]()
  }
  function open(key){
+  for(const b of document.querySelectorAll('#browse button,#mobileNav [data-page]')){
+   if(b.dataset.page===key)b.setAttribute('aria-current','page')
+   else b.removeAttribute('aria-current')
+  }
   if(!page)anchor=document.activeElement
   if(key==='hall'){
    page='';panel.hidden=true;anchor?.focus({preventScroll:true});return
@@ -103,7 +109,10 @@ export function scout(price,act,note){
   const sig=[s.status,s.progress.pos,s.progress.phase,s.history.length,s.queue.length,s.teams.length,s.watchlist.join(),JSON.stringify(s.plan)].join('/')
   if(sig===signature)return
   signature=sig
-  if(!$('browse').childElementCount)$('browse').innerHTML=Object.entries(pages).map(([id,title])=>btn(id,title)).join('')
+  if(!$('browse').childElementCount){
+   $('browse').innerHTML=Object.entries(pages).map(([id,title])=>btn(id,title)).join('')
+   $('browse').firstElementChild.setAttribute('aria-current','page')
+  }
   if(library)return refresh()
   try{
    library=await roomPlayers(s);refresh()
