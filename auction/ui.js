@@ -1,7 +1,7 @@
 import {auctionAudio} from './audio.mjs'
 import {scout} from './scout.js'
 import {roomChat} from './chat.js'
-import {strategy,card,requirements,report,status} from './desk.js'
+import {crest,strategy,card,requirements,report,status} from './desk.js'
 const $=id=>document.getElementById(id)
 const price=n=>'₹'+(n/100).toFixed(2)+' Cr'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -22,6 +22,7 @@ function note(text){
 }
 function network(ok){
  connected=ok
+ $('reconnecting').hidden=ok
  if(!ok)audio.silence()
  $('network').textContent=ok?'● Connected':'Reconnecting…'
 }
@@ -262,7 +263,6 @@ function bid(){
  if(s&&connected&&!$('bid').disabled)act('bid',{request:requestId(),version:s.version,pos:g().pos,amount:next()})
 }
 $('bid').onclick=bid
-$('quickBid').onclick=bid
 // Preferences are local to this device. Never send a shortcut as a separate game action.
 $('quality').value=localStorage.arenaQuality||'medium'
 $('shortcuts').checked=localStorage.arenaKeys==='on'
@@ -284,23 +284,46 @@ full.onclick=async()=>{
  }catch{note('Full screen unavailable on this device.')}
 }
 document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement?'Exit full screen':'Full screen')
-function togglePanel(button,style){
- $(button).onclick=()=>{
-  const hidden=$('room').classList.toggle(style)
-  $(button).setAttribute('aria-expanded',String(!hidden))
+// On narrow phones move secondary actions into Menu, keeping their original listeners.
+const narrow=matchMedia('(max-width:620px)')
+function arrangeHeader(){
+ const compact=narrow.matches&&document.body.classList.contains('liveArena')
+ const parent=compact?$('extraTools'):$('title').parentElement
+ if(full.parentElement===parent)return
+ if(compact)parent.prepend($('addTeam'),full,$('settingsToggle'))
+ else{
+  $('chatToggle').before($('addTeam'))
+  parent.querySelector('a').before(full,$('settingsToggle'))
  }
 }
-togglePanel('collapseNav','narrow')
-togglePanel('collapseIntel','expanded')
+narrow.addEventListener('change',arrangeHeader)
+function sheet(id){
+ for(const key of ['stats','detailsPanel'])$(key).classList.toggle('sheetOpen',key===id)
+ $('detailsPanel').hidden=id!=='detailsPanel'
+ if(id){
+  $(id).scrollTop=0
+  $(id).querySelector('[data-close-sheet]').focus({preventScroll:true})
+ }
+}
+function cameras(show){
+ $('camera').classList.toggle('show',show)
+ $('cameraToggle').setAttribute('aria-expanded',String(show))
+}
+$('cameraToggle').onclick=()=>cameras(!$('camera').classList.contains('show'))
 function more(show){
  $('room').classList.toggle('more',show)
  $('moreTools').setAttribute('aria-expanded',String(show))
 }
 $('moreTools').onclick=()=>more(!$('room').classList.contains('more'))
 $('room').addEventListener('click',e=>{
+ const openSheet=e.target.closest('[data-sheet]')?.dataset.sheet
+ if(e.target.closest('[data-close-sheet]')){sheet();$('moreTools').focus();return}
  const page=e.target.closest('[data-page]')?.dataset.page
- const chatButton=e.target.closest('#chatToggle,#liveChat,#mobileChat')
- if(!page&&!chatButton&&!e.target.closest('#settingsToggle,#moreTools,[data-team],#hall,#addTeam'))return
+ const chatButton=e.target.closest('#chatToggle,#liveChat')
+ if(!page&&!chatButton&&!e.target.closest('#settingsToggle,#moreTools,[data-team],#hall,#addTeam,#cameraToggle,[data-sheet],#toggle'))return
+ if(!e.target.closest('#cameraToggle'))cameras(false)
+ if(!$('seatPanel').hidden&&!e.target.closest('#addTeam'))showSeatPanel(false)
+ sheet(openSheet)
  if(!e.target.closest('#moreTools'))more(false)
  if(!$('preferences').hidden&&!e.target.closest('#settingsToggle'))settings(false)
  if(!$('chatPanel').hidden&&!chatButton)$('chatClose').click()
@@ -311,6 +334,7 @@ let muted=[]
 document.addEventListener('keydown',e=>{
  if(!s||e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.defaultPrevented)return
  if(e.key==='Escape'){
+  cameras(false);sheet()
   if(!$('seatPanel').hidden)showSeatPanel(false)
   if(!$('preferences').hidden)settings(false)
   else if(!$('chatPanel').hidden)$('chatClose').click()
@@ -349,7 +373,7 @@ const updateWatchlist=strategy(()=>s,price,act)
 $('pass').onclick=()=>act('pass',{pos:g().pos})
 $('camera').onclick=e=>{
  const mode=e.target.dataset.view
- if(mode)scene?.focus(mode)
+ if(mode){scene?.focus(mode);if(!['in','out'].includes(mode))cameras(false)}
 }
 $('teams').onclick=e=>{
  const id=e.target.closest('[data-team]')?.dataset.team
@@ -399,7 +423,7 @@ function present(me){
  const phase=lot.phase,open=phase==='OPEN',passed=lot.passed?.includes(s.me)
  const ready=s.teams.filter(t=>status(t,s,next())==='Eligible').length
  $('play').classList.toggle('marquee',marquee)
- $('status').textContent=s.status+' · Lot '+(lot.pos+1)+' / '+lot.total+' · '+phase
+ $('status').textContent=(paused?'Paused':'Live')+'  /  Lot '+(lot.pos+1)+' of '+lot.total
  $('counts').textContent=ready+' eligible challengers · '+(lot.passed?.length||0)+' passed · Step '+price(lot.step||cfg.step)
  const id=lot.pos+'-'+p?.id+'-'+(phase==='INTERMISSION')
  if(lastProfile!==id){
@@ -408,7 +432,12 @@ function present(me){
    '<article>'+(marquee?'<small class="badge">★ Marquee player</small>':'')+(p?'<div id="watchCurrent"></div>':'')+card(p,price)+'</article>'
  }
  const settled=['SOLD','UNSOLD'].includes(phase)
- const leader=(settled?'<div class="stamp">'+phase+'</div>':'')+(lot.leader?'<button class="alt teamLink" data-page="team:'+lot.leader+'"><b>'+name(lot.leader)+' · '+price(lot.amount)+'</b></button>':'No bids')
+ const winner=team(lot.leader)
+ const caption=paused?'Paused':settled?phase:!open?phase:passed?'Passed':lot.leader===s.me?'You lead':winner?'Current bid':'Opening price'
+ const leader='<button class="bidInfo" '+(winner?'data-page="funds:'+winner.id+'"':'disabled')+'>'+
+  (winner?crest(winner):'')+'<span><small>'+caption+'</small><strong>'+price(lot.amount||p?.base||0)+'</strong>'+
+  (winner?'<em>'+name(winner.id)+'</em>':'')+'</span></button>'
+ $('leader').dataset.phase=phase
  if(lastBid!==leader){lastBid=leader;$('leader').innerHTML='<div class="raise">'+leader+'</div>'}
  $('tape').innerHTML=s.bids.map(x=>'<div>'+name(x.bidder)+' · '+price(x.amount)+'</div>').join('')
  $('mine').innerHTML='<small>Your team · #'+me.number+'</small><h2>'+name(s.me)+'</h2><b>'+price(me.purse)+'</b> remaining<p>Private objective · '+objective(me)+'</p>'
@@ -416,9 +445,13 @@ function present(me){
  $('pass').textContent=passed?'Passed':'Pass'
  $('pass').title='Passing locks bids for this player only.'
  if(open&&!paused&&!passed&&lot.leader!==s.me&&status(me,s,next())!=='Eligible')$('bid').textContent=status(me,s,next())
- $('myBudget').textContent=price(me.purse)+' left  |  '+me.squad.total+'/25'
+ const breakdown=[['BATTER','BAT'],['BOWLER','BWL'],['ALL-ROUNDER','AR'],['WICKETKEEPER','WK']]
+ $('myBudget').dataset.page='funds:'+me.id
+ $('myBudget').innerHTML=crest(me)+'<span class="purse"><small>Funds remaining</small><strong>'+price(me.purse)+'</strong></span>'+
+  '<span class="squadMini"><small>Squad '+me.squad.total+'/25</small><span>'+breakdown.map(([k,label])=>label+' <b>'+(me.squad.roles[k]||0)+'</b>').join(' ')+'</span></span><span class="expand">+</span>'
  $('myBudget').setAttribute('aria-label','My team: '+price(me.purse)+' left, '+me.squad.total+' of 25 players')
- $('liveName').textContent=phase==='INTERMISSION'?'Set complete':p?.name||'Mystery player'
+ $('poolButton').textContent=set.label+'  ›'
+ $('poolButton').dataset.page='pool:'+s.currentSet
  $('mine').dataset.page='mine'
  $('mine').insertAdjacentHTML('beforeend','<button class="alt" data-page="mine">My squad · '+me.squad.total+'/25</button>')
  const risk=lot.leader===s.me?lot.amount:next()
@@ -429,12 +462,12 @@ function render(){
  const host=s.me===s.host,me=team(s.me),lobby=s.status==='LOBBY',done=['COMPLETED','CANCELLED'].includes(s.status)
  toolsPanel.update(s)
  document.body.classList.toggle('liveArena',!lobby&&!done)
+ arrangeHeader()
  const holder=lobby||done?$('title').parentElement:$('preferences')
  if($('copy').parentElement!==holder)holder.append($('copy'),$('key'))
  updateSeatPanel(host)
  $('title').textContent=s.title
  $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
- $('quickLot').hidden=lobby||done
  $('stats').hidden=lobby||s.status==='CANCELLED'
  const cfg=s.settings
  $('lobby').innerHTML=lobby?`<section><small>Invite code · ${code}</small><h2>${s.teams.length} / ${cfg.capacity} franchises</h2>
@@ -452,6 +485,15 @@ function render(){
  }
  if(host&&s.status==='COMPLETED'&&cfg.secondChance&&!g().replay&&s.history.length===g().total&&s.history.some(h=>!h.team))tools=button('replay','Start second chance')
  $('controls').innerHTML=tools
+ if(!done&&!lobby){
+  $('toolMenu').append($('controls'))
+  const pause=$('controls').querySelector('[data-action="pause"]')
+  $('pauseTop').hidden=!pause
+ }else{
+  $('results').before($('controls'))
+  $('pauseTop').hidden=true
+  sheet();more(false);cameras(false)
+ }
  if(lobby)return
  if(!done)report(s,price,name,owned)
  if(done){
@@ -506,17 +548,18 @@ function clock(){
  const blocked=!connected||busy||!time||s.status!=='RUNNING'||g().phase!=='OPEN'||s.me===g().leader||g().passed?.includes(s.me)
  $('pass').disabled=!!blocked
  $('bid').disabled=!!blocked||status(team(s.me),s,next())!=='Eligible'
- $('quickBid').disabled=$('bid').disabled
  if(time===lastClock)return
- $('quickTime').textContent=time+'s'
- $('quickName').textContent=g().phase==='INTERMISSION'?'Set complete':s.player?.name||'Mystery player'
- $('quickBid').textContent=$('bid').textContent
+ $('timer').classList.toggle('urgent',time<=6)
+ $('bidPlayer').textContent=g().phase==='INTERMISSION'?'Set complete':s.player?.name||'Mystery player'
  lastClock=time;announce(time)
  $('timer').textContent=time+'s'
  if(scene&&!flat)scene(s,time,price)
 }
 setInterval(clock,100)
 async function loadHall(){
+ $('cameraToggle').hidden=flat
+ const parent=flat?$('hall').parentElement:$('detailsPanel')
+ if($('teams').parentElement!==parent)parent.append($('teams'))
  $('room').classList.toggle('flat',flat)
  $('camera').hidden=flat;$('hall').hidden=flat;$('toggle').textContent=flat?'Try 3D':'Use 2D'
  if(flat||loading)return
@@ -524,7 +567,7 @@ async function loadHall(){
  try{
   scene??=(await import('./hall.js')).hall($('hall'),id=>toolsPanel.open('team:'+id))
   scene(s,left(),price)
- }catch{flat=true;$('room').classList.add('flat');$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
+ }catch{flat=true;$('hall').parentElement.append($('teams'));$('cameraToggle').hidden=true;$('room').classList.add('flat');$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
  finally{loading=false}
 }
 $('toggle').onclick=()=>{flat=!flat;localStorage.arenaFlat=flat?'yes':'no';loadHall()}

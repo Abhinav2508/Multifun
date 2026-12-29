@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 
 // Local +Z points from each chair across its desk toward the auction floor.
 export function seating(count){
- const span=Math.min(270,145+(count-2)*22)*Math.PI/180
+ const span=Math.min(220,88+(count-2)*18)*Math.PI/180
  const gap=span/(count-1)
  const radius=Math.max(7,2.65/Math.tan(gap/2)+1.95)
  return Array.from({length:count},(_,i)=>{
@@ -80,6 +80,15 @@ export function hall(canvas,onTeam){
  const light=color=>new T.MeshBasicMaterial({color})
  const trim=light('#67f9ff'),brass=light(gold)
  mesh(scene,cube,light('#101329'),0,-.24,0,200,.45,200)
+ // Recessed backdrop continues the illuminated stage across wide screens.
+ mesh(scene,cube,'#24123e',0,5,-11,100,22,.5)
+ for(const sign of [-1,1]){
+  for(let i=0;i<10;i++){
+   const x=sign*(15+2*i)
+   mesh(scene,cube,i%2?'#362155':'#29174a',x,5,-10.5,1.95,16,.48)
+   mesh(scene,cube,i%3?trim:brass,x,5,-10.2,.06,10,.05)
+  }
+ }
  const stage=group(scene,0,0,-9)
  mesh(stage,cube,'#161836',0,4,-6,29,13,.5)
  // Three curved risers and illuminated apron.
@@ -147,7 +156,7 @@ export function hall(canvas,onTeam){
  halo.rotation.x=-Math.PI/2;halo.visible=false;scene.add(halo)
  const spot=new T.SpotLight(0x60ffbb,65,12,.48,.5)
  spot.target=halo;scene.add(spot)
- const carpet=mesh(scene,disc,'#161934',0,-.09,2,1,.17,1)
+ const carpet=mesh(scene,disc,'#26183e',0,-.09,2,1,.17,1)
  const tracks=new T.Group()
  scene.add(tracks)
  function layout(count){
@@ -155,14 +164,14 @@ export function hall(canvas,onTeam){
   tracks.clear()
   positions=seating(count)
   const r=positions[0].radius
-  stage.position.z=-r*.76
+  stage.position.z=-3.8
   carpet.scale.x=carpet.scale.z=(r+2)*2
   for(let j=0;j<3;j++){
-   const arc=new T.Mesh(new T.RingGeometry(r+2.4+j*1.6,r+2.46+j*1.6,96),light('#303958'))
+   const arc=new T.Mesh(new T.RingGeometry(r+2.4+j*1.6,r+2.46+j*1.6,96),light('#654895'))
    arc.rotation.x=-Math.PI/2;arc.position.set(0,.005,2);tracks.add(arc)
   }
-  wide.set(0,12+r*1.05,12+r*1.46)
-  center.set(0,.5,1.65)
+  wide.set(0,6+r*.73,12+r*1.21)
+  center.set(0,1.6,r*.38)
   for(const [radius,width,color] of [[r+1.4,.09,trim],[r-2.6,.05,brass],[3.7,.09,trim],[3.5,.025,brass]]){
    const ring=new T.Mesh(new T.RingGeometry(radius,radius+width,96),color)
    ring.rotation.x=-Math.PI/2;ring.position.set(0,.01,2);tracks.add(ring)
@@ -211,6 +220,10 @@ export function hall(canvas,onTeam){
   display(arm,0,1.35,.09,.6,.57)(navy,[[String(t.number),720,.5,'#fff']])
   mesh(g,cube,navy,0,.68,1.23,4.68,1.36,1.18)
   mesh(g,cube,t.color,0,1.39,1.23,4.78,.13,1.28)
+  const plate=group(g,0,1.47,1.23)
+  plate.rotation.x=-Math.PI/2
+  const monogram=t.name.split(' ').slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase()
+  display(plate,0,0,0,1.15,.86)(navy,[[monogram,448,.5,'white']])
   const band=mesh(g,cube,trim,0,.08,1.84,4.68,.09,.05)
   const label=display(g,0,.74,1.838,4.58,1.19)
   if(!mobile){
@@ -281,7 +294,7 @@ export function hall(canvas,onTeam){
  function desk(index){
   const g=seats[index].g
   target.copy(g.localToWorld(new T.Vector3(0,1.68,.55)))
-  eye.copy(g.localToWorld(new T.Vector3(0,4.6,7.3)))
+  eye.copy(g.localToWorld(new T.Vector3(0,4.9,8.2)))
   inspected=index;readout();zoom=1
  }
  function follow(){
@@ -326,6 +339,7 @@ export function hall(canvas,onTeam){
   orbit.phi=T.MathUtils.clamp(orbit.phi+dy*.005,.035,1.22)
   eye.setFromSpherical(orbit).add(target)
   eye.y=Math.max(4.6,eye.y)
+  eye.z=Math.max(stage.position.z-.3,eye.z)
   schedule()
  }
  canvas.addEventListener('pointerdown',e=>{
@@ -362,7 +376,9 @@ export function hall(canvas,onTeam){
   from.phi+=(to.phi-from.phi)*k
   from.radius+=(to.radius-from.radius)*k
   aim.lerp(target,k)
-  camera.position.setFromSpherical(from).add(aim);camera.lookAt(aim)
+  camera.position.setFromSpherical(from).add(aim)
+  camera.position.z=Math.max(stage.position.z-.3,camera.position.z)
+  camera.lookAt(aim)
   camera.fov+=(baseFov/zoom-camera.fov)*k;camera.updateProjectionMatrix()
   let moving=camera.position.distanceTo(eye)+aim.distanceTo(target)+Math.abs(camera.fov-baseFov/zoom)>.005
   let reaction=0
@@ -390,7 +406,7 @@ export function hall(canvas,onTeam){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   renderer.setSize(w,h,false);camera.aspect=w/h
-  baseFov=Math.max(50,2*Math.atan(.54/camera.aspect)*180/Math.PI)
+  baseFov=Math.max(50,2*Math.atan(.78/camera.aspect)*180/Math.PI)
   camera.fov=baseFov/zoom
   schedule()
  }

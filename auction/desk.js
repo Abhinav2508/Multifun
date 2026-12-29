@@ -1,3 +1,5 @@
+import {flags} from './directory.mjs'
+export const crest=t=>'<span class="crest" style="--club:'+t.color+'">'+t.name.split(' ').map(w=>Array.from(w)[0]).slice(0,2).join('').toUpperCase()+'<sup>'+t.number+'</sup></span>'
 const $=id=>document.getElementById(id)
 const dash=x=>x??'—'
 const stats=[['tests','Tests'],['odi','ODIs'],['t20','T20s'],['ipl','IPL']]
@@ -6,8 +8,8 @@ export function card(p,price){
  return `<div class="identity"><div class="avatar">${p.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</div>
  <div><small>${p.set||'—'} · ${p.role} · ${dash(p.status)}</small>
  <h2>${p.name}</h2></div></div>
- <div class="bio">${dash(p.country)} · Age ${dash(p.age)} · ${dash(p.bat)} · ${dash(p.bowl)}</div>
- <div class="figures">${stats.map(([k,title])=>`<span>${title} <b>${dash(p[k])}</b></span>`).join('')}<span>Base <b>${price(p.base)}</b></span></div>`
+ <div class="bio">${flags[p.country]||''} ${dash(p.country)} · Age ${dash(p.age)} · ${dash(p.bat)} · ${dash(p.bowl)}</div>
+ <div class="figures">${stats.map(([k,title])=>`<span>${title} <b>${dash(p[k])}</b></span>`).join('')}<span class="basePrice">Base price <b>${price(p.base)}</b></span></div>`
 }
 export function status(t,s,next){
  const g=s.progress
