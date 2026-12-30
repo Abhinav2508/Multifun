@@ -38,6 +38,13 @@ async function test(){
  assert.deepEqual(legacy,(await db.pool.query("SELECT profile FROM aa_players WHERE id LIKE 'ipl26-%' ORDER BY (profile->>'seq')::int")).rows.map(row=>row.profile))
  await assert.rejects(api({},'create',{...opts,ids:['ipl26-1']}),/Refresh/)
  const a=await create(),b=await api(a,'join',{name:'Blues',color:'#0055ee'})
+ await assert.rejects(api(b,'logo',{logo:'shield:<img>'}),/valid logo/)
+ await api(b,'logo',{logo:'round:BLU',id:a.me})
+ const marks=(await api(a)).teams
+ assert.equal(marks[0].logo,'')
+ assert.equal(marks[1].logo,'round:BLU')
+ await api(b,'logo',{logo:''})
+ assert.equal((await api(a)).teams[1].logo,'')
  const other=await create()
  await assert.rejects(api({...a,token:b.token+'x'}))
  await assert.rejects(api({...other,token:a.token}))
@@ -46,6 +53,7 @@ async function test(){
  // A saved room created before catalogue metadata was introduced.
  await db.pool.query("UPDATE aa_rooms SET settings=settings-'sets'-'format'-'secondChance'-'ipl' WHERE id=$1",[a.id])
  const start=await api(a,'start')
+ await assert.rejects(api(b,'logo',{logo:'hex:★'}),/paused/)
  assert.ok(start.teams.every(t=>t.purse===10000&&!t.secret&&!t.objective))
  await assert.rejects(api(b,'pause'))
  await assert.rejects(api({...other,token:a.token},'chat',{text:'wrong room'}))
@@ -315,7 +323,7 @@ async function lateJoin(){
  assert.equal(opened.invitation.purse,9900)
  const req={invite:opened.invitation.id,name:'Third',color:'#339988'}
  await assert.rejects(api(guest,'requestSeat',{...req,name:'Reds'}))
- const claim=await api(guest,'requestSeat',req)
+ const claim=await api(guest,'requestSeat',{...req,logo:'hex:★'})
  const c={...guest,token:claim.token}
  await assert.rejects(api(guest,'requestSeat',req))
  await assert.rejects(api(c))
@@ -327,6 +335,7 @@ async function lateJoin(){
  assert.deepEqual(visible.invitation.pending,{name:req.name,color:req.color})
  assert(!JSON.stringify(await api(b)).includes(req.invite))
  const race=await Promise.allSettled([api(a,'approveSeat',req),api(a,'approveSeat',req)])
+ assert.equal((await api(a)).teams.at(-1).logo,'hex:★')
  assert.equal(race.filter(x=>x.status==='fulfilled').length,1)
  const joined=await api(c,'seatStatus')
  assert.equal(joined.teams[2].purse,9900)
@@ -335,6 +344,8 @@ async function lateJoin(){
  assert.deepEqual(joined.teams.slice(0,2),paused.teams)
  for(const key of ['progress','history','bids','queue'])assert.deepEqual(joined[key],paused[key])
  await assert.rejects(api(c,'bid',{pos:1,amount:250,version:joined.version,request:randomUUID()}))
+ await api(b,'logo',{logo:'shield:DC'})
+ assert.equal((await api(a)).teams.find(t=>t.id===b.me).logo,'shield:DC')
  for(let i=4;i<=10;i++){
   const x=await api(a,'inviteSeat',{mode:'custom',purse:1250})
   const invite=x.invitation.id
@@ -349,5 +360,7 @@ async function lateJoin(){
  assert.equal(offer.progress.leader,joined.me)
  await stop();await boot()
  assert.equal((await api(c)).teams.length,10)
+ assert.equal((await api(c)).teams[1].logo,'shield:DC')
+ console.log('PASS custom and preset logos, ownership, pause, reset, late joins and restart')
  console.log('PASS approved late entry, private requests, budgets, unchanged lot, recovery and ten-team cap')
 }

@@ -1,18 +1,22 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#100d22"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Auction Arena · Multifun</title><link rel="stylesheet" href="/auction/arena.css"><link rel="stylesheet" href="/site.css"></head>
 <body class="game-page amber">
+<div id="turnPhone" hidden>
+<svg width="88" height="88" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><rect x="11" y="24" width="58" height="32" rx="6"/><path d="M19 37v6M24 13Q49 -4 66 16l-1-10m1 10-11 1M56 67Q31 84 14 64l1 10m-1-10 11-1"/></svg>
+<small>Multifun • Auction Arena</small><h2>Rotate your phone</h2><p>Turn sideways to play. If the screen stays here, enable auto-rotate.</p><b id="turnLive" hidden>Live bidding continues while you rotate.</b><a href="/">Back to home</a></div>
+<div id="appShell">
 <header class="mast"><a class="home-link" href="/">← Home</a><a class="brand" href="/">Multifun</a><small id="network">Cricket • 2027</small></header>
 <div id="notice" role="status"></div>
 <div id="reconnecting" role="status" hidden>Reconnecting…</div>
 <main id="home">
-<section class="hero"><small>Multifun / Cricket club</small><h1>Auction<br><i>Arena.</i></h1>
-<p>One purse. 256 players. Raise your paddle against up to nine friends to build your franchise.</p>
+<section class="hero"><div class="artPanel"><small>Multifun &nbsp; / &nbsp; Cricket</small><h1>Auction <i>Arena</i></h1>
+<p>256 players. Up to 10 franchises. One winning squad.</p></div><div class="launch"><small>Play with friends</small>
 <button id="create">Create auction →</button>
 <form id="join"><label>Invitation link or room code<input name="room" required placeholder="Paste your invite"></label><button class="alt">Join auction</button></form>
-<div id="saved"></div></section>
-<section id="setup" hidden><h2>Set the ground rules</h2>
-<form id="configure">
+<div id="saved"></div></div></section>
+<section id="setup" hidden><div class="row"><h2>New auction</h2><button id="backSetup" class="alt">Back</button></div>
+<form id="configure"><div id="owner"></div><h3>Auction rules</h3>
 <label>Auction name<input name="title" required minlength="2" maxlength="32" value="Premier League"></label>
 <p class="hint">Squads need 18–25 players, with at most 8 overseas. A Playing XI can include up to 4 overseas.</p><div class="grid"><label>Teams<input name="capacity" type="number" min="2" max="10" value="2" required></label>
 <label>Purse (₹ crore)<input name="budget" type="number" min="5" max="500" step=".01" required value="100"></label>
@@ -27,14 +31,14 @@
 <label><input name="autopause" type="checkbox" checked> Pause after host is away for 30s</label>
 <label><input name="mystery" type="checkbox"> Mystery reveal every fifth lot</label>
 <label><input name="market" type="checkbox"> Allow market crash events</label>
-<div id="owner"></div><button>Create room →</button></form></section>
+<button>Create room →</button></form></section>
 </main>
 <section id="access" hidden><small id="inviteCode"></small><h2>Claim your seat</h2>
 <p id="seatMessage" role="status" hidden></p><form id="enter"><div id="guest"></div><button>Join lobby</button></form>
 <form id="recover"><label>Already on a team? Enter your private recovery key<input type="password" name="key" autocomplete="off" required></label><button class="alt">Reconnect</button></form></section>
 <div hidden id="room">
 <div class="row roomHead">
-<button id="moreTools" class="liveOnly" aria-controls="toolMenu" aria-expanded="false">☰ Menu</button>
+<span class="arenaBrand liveOnly" aria-hidden="true">AA</span><button id="moreTools" class="liveOnly" aria-controls="toolMenu" aria-expanded="false">☰ Menu</button>
 <span id="status"></span><h2 id="title"></h2>
 <button id="copy" class="alt">Copy invite</button> <button class="alt" id="key">Recovery key</button>
 <button id="pauseTop" hidden data-action="pause" aria-label="Pause auction">Ⅱ</button>
@@ -65,6 +69,7 @@
 <section id="preferences" hidden aria-label="Room settings">
 <div class="row"><strong>Room settings</strong><button class="alt" id="closePreferences">Close</button></div>
 
+<details id="editLogo"><summary>Team logo</summary><form id="logoForm"><div id="studio"></div><button>Save logo</button></form><p id="logoHint" class="hint">Edit in the lobby or while paused.</p></details>
 <div class="row soundBar" role="group" aria-label="Auction audio">
 <button class="alt" id="music" aria-pressed="true">Music: On</button>
 <input type="range" min="0" max="100" value="40" aria-label="Music volume" id="musicLevel">
@@ -91,7 +96,7 @@
 <div id="lobby"></div>
 <main id="play" hidden>
 <section class="stage">
-<div id="rotate">↻ Rotate for a wider hall</div>
+
 <div id="camera" role="group" aria-label="Hall camera">
 <button data-mode data-view="bidder" aria-pressed="true">Follow bidder</button>
 <button data-mode data-view="wide">Wide view</button><button data-mode data-view="free">Free camera</button>
@@ -131,4 +136,4 @@
 <select id="role" aria-label="Role"><option value="">All roles</option><option>BATTER</option><option>ALL-ROUNDER</option><option>BOWLER</option><option>WICKETKEEPER</option></select>
 <input aria-label="Minimum price in lakh" id="min" type="number" min="0" placeholder="Min ₹ lakh"><input aria-label="Maximum price in lakh" id="max" type="number" min="0" placeholder="Max ₹ lakh"></div>
 <div id="history"></div></section></div>
-<script type="module" src="/auction/ui.js"></script></body></html>
+</div><script type="importmap">{"imports":{"three":"/auction/three.module.js"}}</script><script type="module" src="/auction/ui.js"></script></body></html>

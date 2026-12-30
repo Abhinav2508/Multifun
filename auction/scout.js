@@ -171,7 +171,7 @@ export function scout(price,act,note){
   }
   if(draft&&JSON.stringify(draft)===JSON.stringify(s.plan.xi))draft=null
   if(targetDraft&&targetKeys.every(k=>targetDraft[k]===s.plan.targets?.[k])){targetDraft=null;editing=false}
-  const sig=[s.status,s.progress.pos,s.progress.phase,s.history.length,s.queue.length,s.teams.length,s.watchlist.join(),JSON.stringify(s.plan)].join('/')
+  const sig=[s.status,s.progress.pos,s.progress.phase,s.history.length,s.queue.length,s.teams.length,s.teams.map(t=>t.logo).join(),s.watchlist.join(),JSON.stringify(s.plan)].join('/')
   if(sig===signature)return
   signature=sig
   if(!$('browse').childElementCount){

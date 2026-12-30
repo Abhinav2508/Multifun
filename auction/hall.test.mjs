@@ -98,3 +98,80 @@ for(let count=2;count<=10;count++){
  }
 }
 console.log('PASS 2-10 team desk spacing, seated delegates, framing, confirmed bids and camera modes')
+
+// Run the production rendering path against the shipped meshes. Only the GPU,
+// image decoding and canvas APIs are stubbed. Preserve real transforms and skinning.
+const {RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js')
+globalThis.RoundedBoxGeometry=RoundedBoxGeometry
+const lines=[]
+const ctx=new Proxy({
+ fillText:text=>lines.push(String(text)),
+ createRadialGradient:()=>({addColorStop(){}})
+},{get:(o,k)=>o[k]??(()=>{})})
+document.createElement=()=>({getContext:()=>ctx})
+globalThis.fetch=async url=>new Response(readFileSync(url))
+Three.TextureLoader.prototype.loadAsync=async url=>{
+ assert.ok(readFileSync(new URL(url)).length>100)
+ return new Three.Texture()
+}
+async function moduleFrom(name){
+ const url=new URL('./prototype/'+name,import.meta.url)
+ const src=readFileSync(url,'utf8')
+  .replace("import * as T from 'three'","const T=globalThis.testThree")
+  .replace("import {RoundedBoxGeometry} from './rounded.js'","const {RoundedBoxGeometry}=globalThis")
+  .replace("import {delegate} from './delegate.js'","const {delegate}=globalThis")
+  .replaceAll("import.meta.url",JSON.stringify(url.href))
+ return import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
+}
+globalThis.delegate=(await moduleFrom('delegate.js')).delegate
+const {venue}=await moduleFrom('venue.js')
+for(const count of [2,4,6,10]){
+ const tables=[]
+ const update=hall({clientWidth:832,clientHeight:348,addEventListener(){}},null,env=>{
+  const v=venue(env)
+  return {...v,table(...args){
+   const result=v.table(...args)
+   tables.push(result)
+   return result
+  }}
+ })
+ const teams=seating(count).map((_,i)=>({id:String(i),number:i+1,color:'#954ba5',name:'Club '+i,
+  logo:'shield:C',purse:10000,online:i!==1,squad:{total:0,slots:25,foreignSlots:8,foreign:0,indian:0}}))
+ const s={teams,me:'0',status:'RUNNING',settings:{budget:10000,ipl:true,step:50},
+  player:{base:200,name:'Player',country:'India'},progress:{pos:1,phase:'OPEN'},bids:[],now:1000}
+ const refresh=()=>{lines.length=0;update(s,25,String);draw()}
+ refresh()
+ assert.ok(lines.includes('ACTIVE   10000')&&lines.includes('INACTIVE   10000'))
+ await Promise.all(tables.map(t=>t.ready))
+ draw()
+ const desks=scene.children.filter(g=>g.isGroup&&g.position.y===.07)
+ assert.equal(desks.length,count)
+ for(const g of desks){
+  const rigs=new Set()
+  g.traverse(o=>{if(o.isSkinnedMesh)rigs.add(o.skeleton)})
+  assert.equal(rigs.size,3)
+  const board=g.children[0].children.find(o=>o.position.y===.77)
+  assert.ok(board?.visible)
+  assert.equal(board.children[0].material.depthTest,false)
+  for(const x of [-1.12,1.12])for(const y of [-.35,.35])visible(board.localToWorld(new Three.Vector3(x,y,0)))
+  for(const rig of rigs)assert.ok(rig.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
+  visible(g.position)
+ }
+ Object.assign(s.progress,{leader:'0',amount:200,passed:['1']})
+ s.bids=[{bidder:'0',amount:200,at_ms:1000}]
+ refresh()
+ assert.ok(lines.includes('PASS   10000')&&lines.includes('BIDDING   10000'))
+ tables[0].animate(performance.now(),1,0,0)
+ s.progress.phase='SOLD'
+ teams[0].purse=9800
+ Object.assign(teams[0].squad,{total:1,slots:24,foreign:1,foreignSlots:7})
+ refresh()
+ assert.ok(lines.includes('WON   9800')&&lines.includes('1/25    24 LEFT    1/8 OS'))
+ s.progress={pos:2,phase:'OPEN'}
+ teams[1].online=true
+ s.bids=[]
+ refresh()
+ assert.ok(lines.includes('ACTIVE   10000')&&!lines.includes('PASS   10000'))
+ update.focus('wide');draw()
+}
+console.log('PASS real rigs, 2/4/6/10 teams, desk statuses, sale, remaining funds, slots, overseas and pass reset')

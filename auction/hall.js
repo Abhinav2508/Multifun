@@ -12,7 +12,7 @@ export function seating(count){
 }
 
 // Shared low-poly geometry. Render on updates and during paddle motion only.
-export function hall(canvas,onTeam){
+export function hall(canvas,onTeam,createVenue){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
 
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,2,.1,100)
@@ -136,6 +136,13 @@ export function hall(canvas,onTeam){
  mesh(auctioneer,cube,navy,0,.52,.51,1.75,1.04,.6)
  mesh(auctioneer,cube,gold,0,1.06,.51,1.95,.1,.7)
  display(auctioneer,0,.55,.82,1.49,.5)(navy,[['ARENA',190,.5,mint]])
+ const venue=createVenue?.({scene,stage,mesh,group,cube,light,display,sun,schedule,quality,reduced,camera})
+ if(venue){
+  // Keep the original lectern, switch to the standing rig behind it.
+  for(const child of auctioneer.children.slice(0,-3))child.visible=false
+  auctioneer.position.x=venue.presenter.position.x=2.85
+  auctioneer.scale.setScalar(1.25)
+ }
  const seats=[]
  // Hit testing only. Reuse the rendered camera and seat groups.
  canvas.addEventListener('click',event=>{
@@ -157,6 +164,7 @@ export function hall(canvas,onTeam){
  const spot=new T.SpotLight(0x60ffbb,65,12,.48,.5)
  spot.target=halo;scene.add(spot)
  const carpet=mesh(scene,disc,'#26183e',0,-.09,2,1,.17,1)
+ if(venue)carpet.material=new T.MeshStandardMaterial({color:'#ab95b3',map:venue.carpet,roughness:.98})
  const tracks=new T.Group()
  scene.add(tracks)
  function layout(count){
@@ -164,7 +172,7 @@ export function hall(canvas,onTeam){
   tracks.clear()
   positions=seating(count)
   const r=positions[0].radius
-  stage.position.z=-3.8
+  stage.position.z=venue?-5.6:-3.8
   carpet.scale.x=carpet.scale.z=(r+2)*2
   for(let j=0;j<3;j++){
    const arc=new T.Mesh(new T.RingGeometry(r+2.4+j*1.6,r+2.46+j*1.6,96),light('#654895'))
@@ -172,6 +180,10 @@ export function hall(canvas,onTeam){
   }
   wide.set(0,6+r*.73,12+r*1.21)
   center.set(0,1.6,r*.38)
+  if(venue){
+   wide.set(0,4.2+r*.89,10+r*1.38)
+   center.set(0,.5,r*.41)
+  }
   for(const [radius,width,color] of [[r+1.4,.09,trim],[r-2.6,.05,brass],[3.7,.09,trim],[3.5,.025,brass]]){
    const ring=new T.Mesh(new T.RingGeometry(radius,radius+width,96),color)
    ring.rotation.x=-Math.PI/2;ring.position.set(0,.01,2);tracks.add(ring)
@@ -208,6 +220,13 @@ export function hall(canvas,onTeam){
   const {x,z,yaw}=positions[i]
   const g=group(scene,x,.07,z)
   g.rotation.y=yaw
+  if(venue){
+   const table=venue.table(g,t,i)
+   const seat={...table,g,id:t.id,began:-5000,won:-5000,lost:-5000}
+   seats.push(seat)
+   table.ready.then(schedule).catch(err=>console.warn('Delegate assets unavailable',err))
+   return
+  }
   mesh(g,cube,'#332c56',0,-.035,.55,4.94,.07,2.9)
   const back=group(g,0,0,-.72)
   back.rotation.y=Math.PI
@@ -222,8 +241,7 @@ export function hall(canvas,onTeam){
   mesh(g,cube,t.color,0,1.39,1.23,4.78,.13,1.28)
   const plate=group(g,0,1.47,1.23)
   plate.rotation.x=-Math.PI/2
-  const monogram=t.name.split(' ').slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase()
-  display(plate,0,0,0,1.15,.86)(navy,[[monogram,448,.5,'white']])
+  const logoPlate=display(plate,0,0,0,1.3,.93)
   const band=mesh(g,cube,trim,0,.08,1.84,4.68,.09,.05)
   const label=display(g,0,.74,1.838,4.58,1.19)
   if(!mobile){
@@ -231,10 +249,13 @@ export function hall(canvas,onTeam){
    mesh(g,cube,navy,1.52,1.66,1.24,.85,.45,.06).rotation.x=-.22
    mesh(g,cube,t.color,1.52,1.66,1.28,.22,.08,.04)
   }
-  seats.push({badge,arm,g,personRoot,label,band,id:t.id,began:-5000,won:-5000})
+  seats.push({logoPlate,badge,arm,g,personRoot,label,band,id:t.id,began:-5000,won:-5000})
  }
  function board(t,i,s,price){
   const seat=seats[i],g=s.progress,a=t.squad
+  const mark=t.logo?.split(':')[1]||t.name.split(' ').slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase()
+  seat.brand?.(t,mark)
+  seat.logoPlate?.(navy,[[mark,mark.length===3?330:460,.5,'white']])
   const next=g.amount?g.amount+(g.step||s.settings.step):s.player?.base
   const inactive=!t.online||s.status!=='RUNNING'||g.phase!=='OPEN'||t.purse<next||
    (s.settings.ipl&&(!a.slots||(!a.foreignSlots&&s.player?.country!=='India')))
@@ -242,6 +263,8 @@ export function hall(canvas,onTeam){
    i===leader&&g.phase==='OPEN'?'BIDDING':inactive?'INACTIVE':'ACTIVE'
   const hot=state==='BIDDING'||state==='WON'
   if(state==='WON'&&seat.state!=='WON')seat.won=performance.now()
+  if(g.phase==='SOLD'&&seat.lastPhase==='OPEN'&&i!==leader)seat.lost=performance.now()
+  seat.lastPhase=g.phase
   seat.state=state
   seat.band.material=state==='WON'?brass:hot?green:state==='PASS'?red:state==='ACTIVE'?trim:quiet
   if(hot){
@@ -251,14 +274,22 @@ export function hall(canvas,onTeam){
    spot.position.copy(seat.g.position);spot.position.y=7
    halo.position.set(seat.g.position.x,.04,seat.g.position.z)
   }
-  const title='#'+String(t.number).padStart(2,'0')+' '+t.name
+  const title=(t.logo?mark+'  ':'')+'#'+String(t.number).padStart(2,'0')+' '+t.name
   const cash=price(t.purse),spent=price((t.budget??s.settings.budget)-t.purse)
-  const detail=a.total+'/25 · '+a.indian+' IND · '+a.foreign+' OS · '+a.slots+' slots'
+  const detail=a.total+'/25 · '+a.indian+' IND · '+a.foreign+'/8 OS · '+a.slots+' left'
+  if(venue){
+   const bg=state==='PASS'?'#80233d':state==='WON'?'#774318':hot?'#005d51':'#140f28'
+   const rows=[[title,86,.18,'white'],[state+'   '+cash,84,.5,hot?gold:state==='PASS'?'#ffe0eb':mint],
+    [a.total+'/25    '+a.slots+' LEFT    '+a.foreign+'/8 OS',74,.82,'#f0eaff']]
+   seat.badge(bg,rows)
+   seat.label(bg,rows)
+  }else{
   seat.badge(state==='PASS'?'#862439':state==='WON'?'#804714':hot?'#00614e':navy,[
    [title,85,.29,'white'],[state+'   '+cash,68,.76,state==='WON'?gold:mint]])
   seat.label(hot?'#55320c':state==='PASS'?'#4a2439':navy,[
    [title,88,.18,'white'],[state+'   '+cash,82,.5,hot?gold:state==='PASS'?'#ffc6cc':mint],
    [detail+' · Spent '+spent,55,.84,'white']])
+  }
   seat.readout=title+' · '+state+' · '+detail+' · Purse '+cash+' · Spent '+spent
  }
  const quiet=light('#858595')
@@ -278,6 +309,7 @@ export function hall(canvas,onTeam){
   readout()
  })
  let raf,leader=-1,lastLot=-1,lastAmount=0,zoom=1,view='bidder',baseFov=40
+ let idleTimer
  let hold,drag,dragged=false,frameAt=0
  const controls=document.getElementById('camera')
  function mode(name){
@@ -294,7 +326,7 @@ export function hall(canvas,onTeam){
  function desk(index){
   const g=seats[index].g
   target.copy(g.localToWorld(new T.Vector3(0,1.68,.55)))
-  eye.copy(g.localToWorld(new T.Vector3(0,4.9,8.2)))
+  eye.copy(g.localToWorld(venue?new T.Vector3(0,2.25,Math.max(5.05,6.6/Math.max(1,camera.aspect))):new T.Vector3(0,4.9,8.2)))
   inspected=index;readout();zoom=1
  }
  function follow(){
@@ -361,6 +393,7 @@ export function hall(canvas,onTeam){
  })
  mode('bidder')
  function schedule(){
+  clearTimeout(idleTimer)
   if(!raf)raf=requestAnimationFrame(render)
  }
  function render(now){
@@ -378,9 +411,16 @@ export function hall(canvas,onTeam){
   aim.lerp(target,k)
   camera.position.setFromSpherical(from).add(aim)
   camera.position.z=Math.max(stage.position.z-.3,camera.position.z)
+  if(venue&&camera.position.y<3.5){
+   for(const seat of seats){
+    const d=Math.hypot(camera.position.x-seat.g.position.x,camera.position.z-seat.g.position.z)
+    camera.position.y=Math.max(camera.position.y,3.5-T.MathUtils.smoothstep(d,2.85,4.5)*2)
+   }
+  }
   camera.lookAt(aim)
   camera.fov+=(baseFov/zoom-camera.fov)*k;camera.updateProjectionMatrix()
-  let moving=camera.position.distanceTo(eye)+aim.distanceTo(target)+Math.abs(camera.fov-baseFov/zoom)>.005
+  const orbitDelta=Math.abs(from.radius-to.radius)+Math.abs(from.phi-to.phi)+Math.abs(Math.sin((from.theta-to.theta)/2))
+  let moving=orbitDelta+aim.distanceTo(target)+Math.abs(camera.fov-baseFov/zoom)>.005
   let reaction=0
   seats.forEach(({arm,personRoot,began,band,won},i)=>{
    const age=Math.max(0,now-began)
@@ -388,6 +428,13 @@ export function hall(canvas,onTeam){
    const lift=reduced?0:Math.min(1,f*7,(1-f)*5)
    if(f<1&&!reduced)moving=true
    const win=reduced?1:Math.min(1,Math.max(0,(now-won)/950))
+   if(venue){
+    const loss=reduced?1:T.MathUtils.clamp((now-seats[i].lost)/1450,0,1)
+    seats[i].animate(now,lift,win===1?0:Math.sin(win*Math.PI),loss===1?0:Math.sin(loss*Math.PI))
+    if(win<1||loss<1)moving=true
+    if(i===leader)reaction=lift
+    return
+   }
    band.scale.y=.09+.17*Math.sin(win*Math.PI)
    if(win<1)moving=true
    arm.rotation.x=1.51*(1-lift)
@@ -398,9 +445,13 @@ export function hall(canvas,onTeam){
    if(i===leader)reaction=lift*(1+.55*Math.sin(f*12))
   })
   hammer.rotation.z=-1.9+reaction
+  venue?.animateRoom(reduced?0:now*.001,reaction)
   renderer.render(scene,camera)
   if(moving)schedule()
-  else frameAt=0
+  else{
+   frameAt=0
+   if(venue&&!reduced&&!canvas.hidden)idleTimer=setTimeout(schedule,quality.value==='low'?220:100)
+  }
  }
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
@@ -433,7 +484,7 @@ export function hall(canvas,onTeam){
   const changed=g.pos!==lastLot
   if(changed){
    lastLot=g.pos;lastAmount=0;inspected=view==='mine'?mySeat:-1
-   seats.forEach(seat=>seat.began=-5000)
+   seats.forEach(seat=>{seat.began=seat.lost=seat.won=-5000})
    if(view==='bidder'){clearTimeout(hold);panorama()}
   }
   s.teams.forEach((t,i)=>{

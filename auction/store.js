@@ -7,6 +7,11 @@ const fs=require('node:fs')
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const guard=(ok,msg='Action unavailable')=>{if(!ok)throw Object.assign(Error(msg),{public:true})}
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
+// Store only a shape and a short mark. Never accept image URLs or HTML.
+function logo(x=''){
+ guard(typeof x==='string'&&(x===''||/^(shield|round|hex):([A-Z0-9]{1,3}|[♛★♞⚡◆☀⚔])$/u.test(x)),'Choose a valid logo')
+ return x
+}
 function label(x){
  guard(typeof x==='string'&&/^[\p{L}\p{M}\p{N} ._-]{2,32}$/u.test(x.trim())&&/[\p{L}\p{N}]/u.test(x),'Use 2–32 letters, spaces or numbers')
  return x.trim().replace(/ +/g,' ')
@@ -69,13 +74,14 @@ function store(url){
     const name=label(value.name)
     guard(typeof value.color==='string'&&/^#[a-fA-F0-9]{6}$/.test(value.color),'Choose a team color')
     guard(!teams.some(t=>t.name.toLowerCase()===name.toLowerCase()),'Duplicate team or request')
-    return {name,color:value.color}
+    return {name,color:value.color,logo:logo(value.logo)}
    }
-   async function seat({name,color,secret},purse,ready){
+   async function seat({name,color,secret,logo:mark},purse,ready){
     const member={room,id,number:teams.length+1,name,color,purse,ready,seen:ms,secret,
      objective:['balance','save','allround','india'][randomInt(4)],players:[],squad:squad.summary([])}
     await q('INSERT INTO aa_members(room,id,secret,seen,objective,ready) VALUES($1,$2,$3,$4,$5,$6)',room,id,secret,ms,member.objective,ready)
     await q('INSERT INTO aa_teams VALUES($1,$2,$3,$4,$5,$6)',room,id,member.number,name,color,purse)
+    if(mark)(cfg.logos??={})[id]=mark
     teams.push(member)
    }
    if(joining){
@@ -151,6 +157,11 @@ function store(url){
      await q('UPDATE aa_members SET watchlist=$3 WHERE room=$1 AND id=$2',room,me.id,me.watchlist)
      // Private changes never invalidate a public bid version or enter the event log.
      return {privateList:me.watchlist}
+    }else if(a==='logo'){
+     guard(r.status==='LOBBY'||r.status==='PAUSED','Edit your logo in the lobby or while paused')
+     const mark=logo(v.logo)
+     if(mark)(cfg.logos??={})[me.id]=mark
+     else if(cfg.logos)delete cfg.logos[me.id]
     }else if(a==='ready'){
      guard(r.status==='LOBBY'&&typeof v.ready==='boolean')
      me.ready=v.ready
@@ -205,7 +216,7 @@ function store(url){
    }
    if(event){
     if(invite&&(r.status!=='PAUSED'||a==='transfer'))delete cfg.invite
-    if(invite!==cfg.invite)await q('UPDATE aa_rooms SET settings=$2 WHERE id=$1',room,cfg)
+    if(invite!==cfg.invite||a==='logo'||(joining&&cfg.logos?.[id]))await q('UPDATE aa_rooms SET settings=$2 WHERE id=$1',room,cfg)
     r.version++
     await q('UPDATE aa_rooms SET version=$2,status=$3,due=$4,host=$5,progress=$6,saved=clock_timestamp() WHERE id=$1',room,r.version,r.status,r.due,r.host,g)
     await q('INSERT INTO aa_events(room,version,kind,actor,details) VALUES($1,$2,$3,$4,$5)',room,r.version,event,me?.id,{...g,host:r.host,status:r.status})

@@ -110,13 +110,72 @@ async function act(action,value){
    delete x.token
   }
   apply(x)
+  if(action==='logo'&&!x.rejected){$('editLogo').open=false;note('Logo saved for your team')}
   if(action==='start')document.activeElement.blur()
   if(action==='bid'&&!x.rejected)note('Bid accepted · '+price(value.amount))
  }catch(e){note(e.message);if(s)refresh()}
  finally{busy=false}
 }
+// Keep the room connected during rotation. Inert also blocks physical keyboard focus.
+const portrait=matchMedia('(orientation: portrait) and (max-width: 600px), (orientation: portrait) and (pointer: coarse) and (max-width: 767px)')
+function orient(){
+ $('turnPhone').hidden=!portrait.matches
+ $('appShell').inert=portrait.matches
+}
+portrait.addEventListener('change',orient)
+orient()
+
+function designLogo(root,team){
+ const marks={'♛':'Crown','★':'Star','♞':'Knight','⚡':'Bolt','◆':'Diamond','☀':'Sun','⚔':'Swords'}
+ const [shape,mark]=(team?.logo||'shield:').split(':')
+ const editor=document.createElement('fieldset')
+ editor.className='designer'
+ editor.innerHTML='<legend>Team logo</legend><div class="logoPreview"></div><div class="logoTools">'+
+  '<div class="motifs">'+Object.entries(marks).map(([glyph,label])=>'<button type="button" aria-label="'+label+'" title="'+label+'">'+glyph+'</button>').join('')+'</div>'+
+  '<div class="logoOptions"><select aria-label="Badge shape"><option value="shield">Shield</option><option value="round">Circle</option><option value="hex">Hexagon</option></select>'+
+  '<input aria-label="Custom initials" placeholder="ABC" maxlength="3" autocapitalize="characters" autocomplete="off"><button type="button" class="autoMark">Auto</button></div></div><input type="hidden" name="logo">'
+ root.append(editor)
+ const find=q=>editor.querySelector(q)
+ const initials=find('input'),style=find('select'),hidden=find('[name=logo]')
+ const buttons=[...editor.querySelectorAll('.motifs button')]
+ style.value=shape
+ let symbol=mark in marks?mark:''
+ initials.value=symbol?'':mark
+ function preview(){
+  const name=team?.name??root.querySelector('[name=name]').value
+  const color=team?.color??root.querySelector('[name=color]').value
+  const text=symbol||initials.value
+  const fallback=name.trim().split(/ +/).slice(0,2).map(w=>w[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g,'')||'AA'
+  hidden.value=!text&&style.value==='shield'?'':style.value+':'+(text||fallback)
+  find('.logoPreview').innerHTML=crest({name,color,logo:hidden.value})
+  for(const b of buttons)b.setAttribute('aria-pressed',String(symbol===b.textContent))
+ }
+ for(const b of buttons)b.onclick=()=>{symbol=b.textContent;initials.value='';preview()}
+ find('.autoMark').onclick=()=>{symbol='';initials.value='';style.value='shield';preview()}
+ initials.oninput=()=>{symbol='';initials.value=initials.value.toUpperCase().replace(/[^A-Z0-9]/g,'')}
+ root.oninput=preview
+ style.onchange=preview
+ preview()
+}
+let editingLogo
+function updateStudio(me){
+ const canEdit=['LOBBY','PAUSED'].includes(s.status)
+ $('turnLive').hidden=s.status!=='RUNNING'
+ $('logoForm').hidden=!canEdit
+ $('logoHint').hidden=canEdit
+ if(canEdit&&editingLogo!==me.id+me.logo){
+  editingLogo=me.id+me.logo
+  $('studio').replaceChildren()
+  designLogo($('studio'),me)
+ }
+}
+form('logoForm',v=>act('logo',v))
 const identity='<label>Team name<input name="name" required minlength="2" maxlength="32" placeholder="Delhi Falcons"></label><label>Team colour<input type="color" name="color" value="#9972ef" style="height:50px"></label>'
-$('owner').innerHTML=$('guest').innerHTML=identity
+for(const id of ['owner','guest']){
+ $(id).innerHTML=identity
+ designLogo($(id))
+}
+$('backSetup').onclick=()=>{$('setup').hidden=true;$('create').focus()}
 $('create').onclick=async()=>{
  try{
   players=await (await fetch('/auction/players.json')).json()
@@ -332,7 +391,7 @@ $('room').addEventListener('click',e=>{
 },true)
 let muted=[]
 document.addEventListener('keydown',e=>{
- if(!s||e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.defaultPrevented)return
+ if($('appShell').inert||!s||e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.defaultPrevented)return
  if(e.key==='Escape'){
   cameras(false);sheet()
   if(!$('seatPanel').hidden)showSeatPanel(false)
@@ -386,7 +445,7 @@ function standings(){
   const tag='button'
   const items=owned(t),a=t.squad
   return '<'+tag+' class="item '+(g().leader===t.id?'active':'')+'" data-team="'+t.id+'" style="--color:'+t.color+'">'+
-   '<strong>#'+t.number+' '+name(t.id)+'</strong> '+(t.id===s.host?'♛':'')+(t.id===s.me?' · You':'')+
+   crest(t)+'<strong>#'+t.number+' '+name(t.id)+'</strong> '+(t.id===s.host?'♛':'')+(t.id===s.me?' · You':'')+
    '<br>'+(!t.online?'Away · ':'')+(lobby?(t.ready?'Ready':'Waiting'):price(t.purse)+' · '+items.length+'/25 · '+a.indian+' IND · '+a.foreign+'/8 overseas · '+a.slots+' slots · '+a.foreignSlots+' overseas left · <b>'+status(t,s,next())+'</b>')+'</'+tag+'>'
  }).join('')
  if(lobby){
@@ -466,6 +525,7 @@ function render(){
  const holder=lobby||done?$('title').parentElement:$('preferences')
  if($('copy').parentElement!==holder)holder.append($('copy'),$('key'))
  updateSeatPanel(host)
+ updateStudio(me)
  $('title').textContent=s.title
  $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
  $('stats').hidden=lobby||s.status==='CANCELLED'
@@ -553,6 +613,7 @@ function clock(){
  $('bidPlayer').textContent=g().phase==='INTERMISSION'?'Set complete':s.player?.name||'Mystery player'
  lastClock=time;announce(time)
  $('timer').textContent=time+'s'
+ $('timer').style.setProperty('--left',Math.min(100,100*time/s.settings.seconds)+'%')
  if(scene&&!flat)scene(s,time,price)
 }
 setInterval(clock,100)
@@ -565,7 +626,7 @@ async function loadHall(){
  if(flat||loading)return
  loading=true
  try{
-  scene??=(await import('./hall.js')).hall($('hall'),id=>toolsPanel.open('team:'+id))
+  scene??=(await import('./hall.js')).hall($('hall'),id=>toolsPanel.open('team:'+id),(await import('./prototype/venue.js')).venue)
   scene(s,left(),price)
  }catch{flat=true;$('hall').parentElement.append($('teams'));$('cameraToggle').hidden=true;$('room').classList.add('flat');$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
  finally{loading=false}
@@ -574,7 +635,7 @@ $('toggle').onclick=()=>{flat=!flat;localStorage.arenaFlat=flat?'yes':'no';loadH
 if(code){
  $('home').hidden=true;$('access').hidden=false;$('inviteCode').textContent='Room '+code
  if(inviteId){
-  $('enter').querySelector('button').textContent='Request to join'
+  $('enter').querySelector(':scope > button').textContent='Request to join'
   seatMessage('Choose your team name and colour. The host must approve your request before you can bid.')
  }
  if(token)recover(token)
@@ -583,7 +644,7 @@ if(code){
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith(key))){
   const id=k.slice(key.length)
   if(!/^[A-F0-9]{18}$/.test(id))continue
-  const a=document.createElement('a');a.href='/auction/'+id;a.textContent='↗ '+localStorage.getItem('arenaTitle:'+id)
+  const a=document.createElement('a');a.href='/auction/'+id;a.textContent='↗ '+(localStorage.getItem('arenaTitle:'+id)||'Room '+id.slice(-6))
   $('saved').append(a)
  }
 }

@@ -1,5 +1,10 @@
 import {flags} from './directory.mjs'
-export const crest=t=>'<span class="crest" style="--club:'+t.color+'">'+t.name.split(' ').map(w=>Array.from(w)[0]).slice(0,2).join('').toUpperCase()+'<sup>'+t.number+'</sup></span>'
+export function crest(t){
+ const [shape,mark]=(t.logo||'shield:').split(':')
+ const initials=t.name.trim().split(/ +/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase()
+ const text=(mark||initials||'AA').replaceAll('&','&amp;').replaceAll('<','&lt;')
+ return '<span class="crest '+shape+(text.length===3?' triple':'')+'" style="--club:'+t.color+'">'+text+(t.number?'<sup>'+t.number+'</sup>':'')+'</span>'
+}
 const $=id=>document.getElementById(id)
 const dash=x=>x??'—'
 const stats=[['tests','Tests'],['odi','ODIs'],['t20','T20s'],['ipl','IPL']]
