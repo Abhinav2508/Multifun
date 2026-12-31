@@ -15,6 +15,12 @@ server.listen(0,'127.0.0.1',async()=>{
   return x
  }
  try{
+  // A missing named export stops scout.js and all auction setup handlers.
+  // Import the served module to check more than HTTP status and MIME type.
+  const source=await get('/auction/form.mjs')
+  const {form,position}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+  assert.ok(form['ipl27-1'])
+  assert.equal(position['ipl27-1'],1.6)
   const hub=await get('/')
   assert.equal((hub.match(/class="cover /g)||[]).length,3)
   for(const path of ['/sketch','/bluff','/auction']){
