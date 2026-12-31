@@ -92,7 +92,8 @@
 <a href="/">Home</a> <a href="/auction">Exit room</a></div></div>
 <section id="scout" hidden aria-label="Auction tools">
 <div class="drawerHead"><div class="row"><h2 id="scoutTitle"></h2><button class="alt" id="closeScout">Close</button></div></div>
-<div id="scoutFilters"></div><div id="scoutBody"></div></section>
+<nav id="scoutNav" aria-label="Browse auction"></nav>
+<div id="scoutContent"><div id="scoutFilters"></div><div id="scoutBody"></div></div></section>
 <div id="lobby"></div>
 <main id="play" hidden>
 <section class="stage">
@@ -124,16 +125,21 @@
 <section id="mine"></section><section id="teams"></section><section id="upcoming"></section>
 </section>
 <section id="controls"></section>
+<nav id="finishTabs" hidden aria-label="Auction recap">
+<button data-finish="standings" aria-pressed="true">Standings</button>
+<button data-finish="report" aria-pressed="false">Market report</button>
+<button data-finish="ledger" aria-pressed="false">Sale ledger</button>
+</nav>
 <section id="results" hidden></section>
 <section id="stats" hidden><button class="liveOnly" data-close-sheet>Close reports</button>
-<details id="strategy"><summary>Private watchlist &amp; player comparison</summary>
+<div class="reportPane"><details id="strategy"><summary>Private watchlist &amp; player comparison</summary>
 <div class="grid"><label>Player A<select id="leftPlayer"></select></label><label>Player B<select id="rightPlayer"></select></label></div>
 <div id="compare" class="grid"></div><h3>My watchlist</h3><div id="savedPlayers"></div></details>
 <div id="analytics"></div>
 <details id="sets"><summary>Auction sets</summary><div id="setLog"></div></details><h2>Franchise desk</h2><select id="squad" aria-label="Team"></select><div id="detail"></div>
 <details><summary>How strength works</summary>Game rating, not an official statistic. Each player contributes 5 points plus up to 5 based on listed IPL and international appearances (one point per 20, capped at 100 appearances). Count the strongest 4 batters, 4 bowlers, 2 all-rounders and 1 keeper. Scale the sum to 90, then add 2.5 per role represented. Highest strength wins, with remaining purse breaking ties.</details>
-<h2>Sale ledger</h2><div class="filters"><select aria-label="Result" id="result"><option value="">All outcomes</option><option>SOLD</option><option>UNSOLD</option></select><select id="team" aria-label="Buyer"></select>
+</div><div class="ledgerPane"><h2>Sale ledger</h2><div class="filters"><select aria-label="Result" id="result"><option value="">All outcomes</option><option>SOLD</option><option>UNSOLD</option></select><select id="team" aria-label="Buyer"></select>
 <select id="role" aria-label="Role"><option value="">All roles</option><option>BATTER</option><option>ALL-ROUNDER</option><option>BOWLER</option><option>WICKETKEEPER</option></select>
 <input aria-label="Minimum price in lakh" id="min" type="number" min="0" placeholder="Min ₹ lakh"><input aria-label="Maximum price in lakh" id="max" type="number" min="0" placeholder="Max ₹ lakh"></div>
-<div id="history"></div></section></div>
+<div id="history"></div></div></section></div>
 </div><script type="importmap">{"imports":{"three":"/auction/three.module.js"}}</script><script type="module" src="/auction/ui.js"></script></body></html>

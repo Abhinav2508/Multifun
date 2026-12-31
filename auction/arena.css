@@ -526,3 +526,145 @@ body:has(#turnPhone:not([hidden])){overflow:hidden}
  .launch #join input,.launch #join button,.launch #create{line-height:1.1}
  .liveArena #profile .identity{gap:3px}
 }
+
+/* The photo layer leaves initials underneath for unavailable or failed images. */
+.photographed{position:relative;overflow:hidden}
+.photographed img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 26%}
+.faceMini{display:inline-grid;place-items:center;vertical-align:middle;width:34px;height:38px;margin-right:8px;border-radius:7px;background:#39225f;color:#efe3ff;font-size:12px}
+.pick .faceMini{float:left;width:46px;height:54px;margin:0 10px 4px 0}
+.liveArena #profile .avatar.photographed{display:grid;border-radius:18%;clip-path:none;aspect-ratio:.9;box-shadow:0 0 0 2px #bd9cfb77}
+.careerLink{width:100%;font-size:12px;padding:8px 4px;margin:4px 0;color:#ffe49e}
+.iplRecord{font-variant-numeric:tabular-nums;margin:16px 0}
+.iplRecord h4{color:#dfcbff;margin:14px 0 6px}
+.iplRecord dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px;margin:0}
+.iplRecord dl div{background:#ffffff0d;padding:9px;border-radius:8px}
+.iplRecord dt,.dataCredit{font-size:12px;color:#d4cde3}
+.iplRecord dd{font-size:19px;font-weight:800;margin:4px 0 0}
+.dataCredit a{color:#e5d2ff;text-decoration:underline}
+@media(max-height:560px) and (orientation:landscape){
+ .liveArena #profile .identity:has(.photographed){flex-direction:row;align-items:center;gap:7px}
+ .liveArena #profile .avatar.photographed{width:42px;height:50px;font-size:16px;margin:0}
+ .careerLink{font-size:11px;min-height:32px;padding:4px}
+}
+
+/* Auction workspace */
+#room{--rimLight:#cdbeff28;--paper:#211a39;--mint:#7bead7;--gold:#ffda88;--sub:#c0b8da}
+body.game-page.amber #room #scout[data-kind]{
+ position:fixed;inset:var(--top,0px) 0 var(--dock,0px);z-index:6;
+ display:grid;grid-template: auto minmax(0,1fr) / clamp(164px,16vw,222px) minmax(0,1fr);
+ width:100%;max-height:none;overflow:hidden;padding:0;margin:0;border:0;border-radius:0;
+ background:radial-gradient(ellipse at 74% -20%,#3b2066,transparent 62%),#100d21
+}
+body:has(#scout:not([hidden])){overflow:hidden}
+#room #scout .drawerHead{grid-column:1/-1;padding:8px 2vw;background:#1a1230;border-bottom:1px solid var(--rimLight)}
+#scout .drawerHead .row{justify-content:space-between;align-items:center;margin:0}
+#room #scoutTitle{margin:0;font-size:clamp(17px,2vw,24px);letter-spacing:-.025em}
+#scoutNav,#scoutContent{overflow:auto;overscroll-behavior:contain;scrollbar-color:#644691 transparent;scrollbar-width:thin}
+#scoutNav{background:#17112a;border-right:1px solid var(--rimLight);padding:14px 9px}
+#scoutNav button.alt,#room #browse button.alt,#finishTabs button,#scout .teamActions button{
+ background:#ffffff08;border:1px solid var(--rimLight);color:#e1daf9;border-radius:10px;
+ margin:0;box-shadow:none;font-weight:650;font-size:13px;min-height:38px
+}
+#scoutNav button.alt{display:block;width:100%;margin-bottom:5px;text-align:left;background:transparent;border-color:transparent;padding:12px 10px}
+#scoutNav button.alt[aria-current=page],#room #browse button.alt[aria-current=page],#finishTabs button[aria-pressed=true]{
+ background:linear-gradient(120deg,#7847dd,#5530ac);border-color:#b993ff7a;color:white
+}
+#scoutContent{padding:clamp(12px,2vw,30px)}
+#scoutBody h3,#results h3{font-size:16px;letter-spacing:.01em;margin:16px 0 10px}
+.pickGrid,.clubGrid,.teamLayout,.finishedArena .metrics{display:grid;gap:12px;align-items:stretch;grid-template-columns:repeat(auto-fill,minmax(min(100%,242px),1fr))}
+.clubGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+#scoutBody button.pick,#upcoming button.playerPick,.clubCard,.planBox,.emptyState,.finishedArena .metrics>div,#room button.rankLine,.saleRow{
+ border:1px solid var(--rimLight);border-radius:15px;padding:15px;margin:0;text-align:left;
+ background:linear-gradient(128deg,#2c2248,#1a1630);color:var(--sub);font-size:13px;font-weight:500;
+ line-height:1.45;box-shadow:none;overflow-wrap:anywhere;min-width:0
+}
+#scoutBody button.pick:hover,#room button.rankLine:hover,#scoutNav button:hover,#room #browse button.alt:hover,#finishTabs button:hover{border-color:#b597ff;background-color:#493371;filter:brightness(1.18)}
+#room :is(#scout,#results,#finishTabs) button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.pickTop,.pickMain,.pickPrice,.clubLine,.teamActions,#finishTabs,.countStrip{display:flex;gap:8px;align-items:center}
+.pickTop,.pickPrice{justify-content:space-between}
+#room .pickTop small,.clubLine small,.podium small{color:#cfbafc;text-transform:uppercase;font-size:11px;font-weight:750;letter-spacing:.065em}
+.lotState{background:#ffffff0e;padding:3px 8px;border-radius:14px;font-size:11px;font-weight:750}
+[data-state=Sold] .lotState,.clubCash span:first-child b,.saleRow>b{color:var(--mint)}
+#scoutBody .pick[data-state=Current]{border-color:var(--gold);background:linear-gradient(130deg,#49325e,#201632)}
+[data-state=Current] .lotState,.pickPrice b,.rankLine span:last-of-type b{color:var(--gold)}
+.pickMain,.clubLine{margin:13px 0 8px;gap:11px}
+.pickMain .avatar{margin:0;flex:none}
+#room :is(.pickMain,.clubLine,.rankLine,.saleRow) strong{display:block;color:white;font-size:16px;line-height:1.25;margin:0 0 3px}
+.pickRole{display:block;min-height:20px}
+.pickPrice{margin-top:11px;padding-top:9px;border-top:1px solid var(--rimLight)}
+.pickPrice b{font-size:16px;white-space:nowrap}
+#directoryForm{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 12px}
+#directoryForm input{grid-column:auto}
+#directoryForm :is(input,select,button){background:#19132e;border:1px solid #ffffff38;border-radius:8px;font-size:13px;padding:8px;margin:0;width:100%;min-width:0;color:white}
+#directoryForm input::placeholder{color:#bcb3da}
+.countStrip,.teamActions,.roleStrip{flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.countStrip span,.roleStrip span{font-size:12px;border-radius:7px;background:#ffffff0b;color:var(--sub);padding:6px 9px}
+.countStrip b,.roleStrip b{color:white;margin-left:4px}
+.teamLayout{grid-template-columns:minmax(305px,32%) minmax(0,1fr);align-items:start}
+.clubLine{margin-top:0}
+.clubCash,.roleStrip{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0}
+.clubCash{border-block:1px solid var(--rimLight);padding:12px 0}
+.clubCash b,.rankLine span b,.recapNumbers b{display:block;color:white;font-size:16px}
+#scout progress{display:block;width:100%;accent-color:var(--mint);height:9px;margin:7px 0}
+.roleStrip{grid-template-columns:1fr 1fr}
+.roleStrip b{float:right}
+.advice{color:var(--gold);font-size:12px}
+.planBox,.watchCard .alt{margin:0 0 8px}
+.emptyState{text-align:center;padding:32px 12px;border-style:dashed}
+#finishTabs{margin:14px 0 0}
+#finishTabs button{flex:1;padding:10px 3px}
+.finishedArena #room[data-finish=standings] #stats,.finishedArena #room:not([data-finish=standings]) #results,
+.finishedArena #room[data-finish=report] .ledgerPane,.finishedArena #room[data-finish=ledger] .reportPane{display:none}
+.finishedArena #room #results{padding:0;background:none;border:0}
+.podium{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:clamp(14px,2vw,30px);border-radius:18px;border:1px solid #bb94ff69;
+ background:repeating-radial-gradient(circle at 8% 50%,transparent 0 29px,#ffffff09 30px 31px),linear-gradient(115deg,#6132a8,#26194a 65%,#3d215d);font-size:13px;color:#efe5ff}
+.podium svg{width:clamp(46px,7vw,82px);color:var(--gold)}
+.podium small{color:var(--gold)}
+.podium h2{font-size:clamp(22px,3vw,38px);color:white;margin:4px 0;letter-spacing:-.035em;overflow-wrap:anywhere}
+.recapNumbers{display:flex;flex-wrap:wrap;gap:16px;margin-left:auto;background:#10072752;padding:14px;border-radius:12px}
+#room button.rankLine,.saleRow{display:grid;align-items:center;gap:12px;grid-template-columns:28px auto minmax(0,2fr) repeat(3,1fr) 14px;width:100%;margin-bottom:7px}
+.rankLine>b{font-size:17px;color:#c6a4ff}
+#room .rankLine:first-of-type{border-color:#ffdb8766}
+.rankLine:first-of-type>b{color:var(--gold)}
+.saleRow{grid-template-columns:2fr 1fr auto}
+.finishedArena #history,.finishedArena #detail{max-height:none;margin-top:12px}
+.finishedArena .metrics>div{color:white;font-size:16px}
+.finishedArena .metrics small{color:#cbb1ff}
+.finishedArena #stats details,.finishedArena #detail{padding:12px;background:var(--paper);border-radius:12px;margin-block:8px}
+@media(max-width:880px){
+ .teamLayout{grid-template-columns:1fr}
+ .pickGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,202px),1fr));gap:8px}
+ #scoutBody button.pick{padding:10px;font-size:12px}
+ .recapNumbers{margin:0;flex:auto;justify-content:space-between}
+ .rankSpend{display:none}
+ #room button.rankLine{grid-template-columns:20px auto minmax(0,2fr) 1fr 1fr 10px;padding:10px;gap:6px;font-size:11px}
+ .rankLine span b,#room .rankLine strong{font-size:13px}
+}
+@media(max-height:550px),(max-width:750px){
+ body.game-page.amber #room #scout[data-kind]{grid-template-columns:138px minmax(0,1fr)}
+ #room #scout .drawerHead{padding:3px 10px}
+ #scoutNav,#scoutContent{padding:6px}
+ #scoutNav button.alt{font-size:12px;padding:7px 4px;min-height:32px;margin:0}
+ .pickMain{margin:6px 0}
+ .pickPrice{padding-top:5px;margin-top:5px}
+ #directoryForm{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #directoryForm input{grid-column:span 2}
+}
+
+.finishedArena #browse [data-page=hall]{display:none}
+.finishedArena #room .roomHead{flex-wrap:nowrap;gap:6px;margin:4px 0 10px;overflow-x:auto;scrollbar-width:thin}
+.finishedArena #room .roomHead :is(a,button){white-space:nowrap;flex:none;padding:7px 10px;font-size:13px}
+.finishedArena #status{color:var(--mint);text-transform:uppercase;font-size:12px;font-weight:800;letter-spacing:.07em}
+.finishedArena #title{font-size:18px;margin:0 auto 0 4px;white-space:nowrap}
+.finishedArena #browse{margin:0 0 8px}
+.finishedArena #finishTabs{margin-top:6px}
+.finishedArena #room #stats .filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.finishedArena #stats .filters>*{flex:1 1 120px;min-width:0}
+#scoutBody .pickGrid .pick>strong{color:white;margin-block:6px;font-size:16px}
+@media(max-height:550px){
+ .finishedArena #appShell>header{margin:0;padding-block:3px}
+ .finishedArena #room .roomHead :is(a,button),.finishedArena #room #browse button.alt,.finishedArena #finishTabs button{font-size:12px;min-height:32px;padding:6px 8px}
+ .finishedArena .podium{gap:8px;padding:10px}
+ .finishedArena .recapNumbers{flex:auto;padding:8px;gap:8px}
+ .finishedArena .recapNumbers b{font-size:13px}
+}

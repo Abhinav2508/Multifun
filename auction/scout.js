@@ -1,3 +1,4 @@
+import {portrait,career} from './profiles.mjs'
 import {directory,matches,stats,flags,origin,roles,suggestion} from './directory.mjs'
 import {crest,card,roomPlayers} from './desk.js'
 const $=id=>document.getElementById(id)
@@ -14,11 +15,24 @@ export function scout(price,act,note){
  const owned=t=>s.history.filter(h=>h.team===t.id)
  const country=p=>(flags[p.country]||'')+' '+(p.country||'Unavailable')+' · '+origin(p)
  const bookmark=p=>'<button class="alt" data-bookmark="'+p.id+'" aria-pressed="'+s.watchlist.includes(p.id)+'">'+(s.watchlist.includes(p.id)?'★ Watching':'☆ Watch')+'</button>'
+ const grid=html=>'<div class="pickGrid">'+html+'</div>'
+ const empty=text=>'<p class="emptyState">'+text+'</p>'
  function tile({p,label,state,pos,sale},title=''){
-  const seq=pos==null?'Unscheduled':'#'+(pos+1)
-  if(!p)return '<div class="pick">'+title+' '+seq+' · Mystery player</div>'
-  return '<button class="pick" data-page="player:'+p.id+'"><small>'+title+' '+seq+' · '+state+'</small><strong>'+p.name+'</strong>'+
-   country(p)+'<br>'+p.role+' · '+p.status+' · '+label+'<br>Base '+price(p.base)+(sale?.team?' · '+team(sale.team).name+' paid '+price(sale.amount):'')+'</button>'
+  const seq=pos==null?'Unscheduled':'#'+String(pos+1).padStart(2,'0')
+  if(!p)return '<div class="pick mystery">'+title+' '+seq+' · Mystery player</div>'
+  const amount=sale?.team?price(sale.amount):price(p.base)
+  const buyer=sale?.team?team(sale.team).name:'Base price'
+  return `<button class="pick playerPick" data-page="player:${p.id}" data-state="${state}">
+   <span class="pickTop"><small>${seq} · ${title||label}</small><span class="lotState">${state}</span></span>
+   <span class="pickMain">${portrait(p,true,true)}<span><strong>${p.name}</strong>${country(p)}</span></span>
+   <span class="pickRole">${roleName[p.role]||p.role} · ${p.status}${title?' · '+label:''}</span>
+   <span class="pickPrice"><span>${buyer}</span><b>${amount}</b></span></button>`
+ }
+ function queue(){
+  const lots=data.lots.filter(l=>['Current','Upcoming'].includes(l.state))
+  if(!lots.length)return empty('No players left in this round.')
+  const offset=lots[0].state==='Current'?0:1
+  return grid(lots.map((l,i)=>tile(l,['On the block','Up next','Following'][i+offset])).join(''))
  }
  function preview(){
   const active=data.lots.filter(l=>['Current','Upcoming'].includes(l.state))
@@ -29,31 +43,33 @@ export function scout(price,act,note){
  }
  function filterForm(){
   const select=(key,title,values)=>'<select name="'+key+'" aria-label="'+title+'"><option value="">'+title+'</option>'+options(values)+'</select>'
-  filters.innerHTML='<form id="directoryForm"><input type="search" name="search" placeholder="Name, country, role or set" aria-label="Search players">'+
+  filters.innerHTML='<form id="directoryForm"><input type="search" name="search" aria-label="Search players" placeholder="Search name, country, role or set">'+
    select('region','All origins',['Indian','Overseas'])+select('country','All countries',[...new Set(library.map(p=>p.country))].sort())+
    select('role','All roles',roles)+select('cap','All caps',['Capped','Uncapped'])+select('state','All statuses',['Current','Upcoming','Sold','Unsold','Not yet auctioned'])+
-   select('set','All sets',[...new Set(data.rows.flatMap(r=>[r.category,r.label]))])+'</form>'
+   select('set','All sets',[...new Set(data.rows.flatMap(r=>[r.category,r.label]))])+'<button type="reset" class="alt">Clear filters</button></form>'
   $('directoryForm').oninput=draw
+  $('directoryForm').onreset=()=>queueMicrotask(draw)
   $('directoryForm').onsubmit=e=>e.preventDefault()
  }
  function listing(){
   const f=Object.fromEntries(new FormData($('directoryForm')))
   const rows=data.rows.filter(r=>matches(r,f))
-  return '<div class="figures">'+Object.entries(stats(data.rows)).map(([k,n])=>'<span>'+k+' <b>'+n+'</b></span>').join('')+'</div><p>'+rows.length+' matches</p>'+rows.map(r=>tile(r)).join('')
+  return '<div class="countStrip">'+Object.entries(stats(data.rows)).map(([k,n])=>'<span>'+k+' <b>'+n+'</b></span>').join('')+
+   '</div><h3 aria-live="polite">'+rows.length+' matching player'+(rows.length===1?'':'s')+'</h3>'+(rows.length?grid(rows.map(r=>tile(r)).join('')):empty('No matches. Try a different name or clear the filters.'))
  }
  function sets(){
-  return s.settings.sets.map((set,i)=>{
+  return grid(s.settings.sets.map((set,i)=>{
    const lots=data.lots.slice(set.start,set.start+set.size)
    const count=state=>lots.filter(l=>l.state===state).length
    const sold=count('Sold'),unsold=count('Unsold'),done=sold+unsold
    const phase=done===set.size?'Completed':s.status==='COMPLETED'?'Closed':s.status!=='LOBBY'&&i===s.currentSet?'Current':'Upcoming'
-   return btn('set:'+i,set.label+' · '+phase+' · '+done+'/'+set.size+' completed · '+sold+' sold · '+unsold+' unsold · '+(set.size-done)+' remaining')
-  }).join('')
+   return '<button class="pick" data-page="set:'+i+'">'+'<small>Set '+(i+1)+' · '+phase+'</small><strong>'+set.label+'</strong><progress max="'+set.size+'" value="'+done+'"></progress>'+sold+' sold · '+unsold+' unsold · '+(set.size-done)+' remaining</button>'
+  }).join(''))
  }
  function profile(id){
   const row=data.byId.get(id)
   return btn(previous||'directory','← Back')+card(row.p,price)+'<p>'+country(row.p)+' · '+row.state+' · '+row.label+'</p>'+
-   (row.pos!=null?bookmark(row.p):'')
+   (row.pos!=null?bookmark(row.p):'')+career(row.p)
  }
  const roleName={BATTER:'Batter',BOWLER:'Bowler','ALL-ROUNDER':'All-rounder',WICKETKEEPER:'Keeper'}
  function role(p){
@@ -81,7 +97,7 @@ export function scout(price,act,note){
    '<div class="money"><small>Funds remaining</small><strong>'+price(t.purse)+'</strong><small>Amount spent</small><strong>'+price((t.budget??s.settings.budget)-t.purse)+'</strong>'+
    (t.rtm!=null?'<small>RTM left '+t.rtm+'</small>':'')+btn('team:'+t.id,'Full team details')+'</div></div>'
   const squad=list.length?table(['Player','Country','Role','Winning bid'],list.map(({profile:p,amount})=>[
-   btn('player:'+p.id,p.name),(flags[p.country]||'')+' '+p.country,role(p),price(amount)])):'<p>No purchases yet.</p>'
+   btn('player:'+p.id,portrait(p)+p.name),(flags[p.country]||'')+' '+p.country,role(p),price(amount)])):'<p>No purchases yet.</p>'
   return tabs(key)+'<div class="clubLayout">'+picker+'<div>'+top+(key==='funds'?funds:squad)+'</div></div>'
  }
  function pool(){
@@ -89,7 +105,7 @@ export function scout(price,act,note){
   if(!set)return 'No pool available.'
   const arrow=(step,label,icon)=>'<button aria-label="'+label+'" data-page="pool:'+(i+step)+'" '+(sets[i+step]?'':'disabled')+'>'+icon+'</button>'
   const rows=data.lots.slice(set.start,set.start+set.size).map(({p,state,sale,pos})=>[
-   pos+1,p?btn('player:'+p.id,p.name):'Mystery player',p?role(p):'—',p?.battingRating,p?.bat,p?.bowlingRating,
+   pos+1,p?btn('player:'+p.id,portrait(p)+p.name):'Mystery player',p?role(p):'—',p?.battingRating,p?.bat,p?.bowlingRating,
    p?price(p.base):'—',sale?.team?team(sale.team)?.name:state,sale?.team?price(sale.amount):'—',
    p?.tests,p?.odi,p?.t20,p?.ipl])
   return tabs('pool')+'<div class="poolHead">'+arrow(-1,'Previous pool','‹')+'<h3>'+set.label+' · '+(i+1)+'/'+sets.length+'</h3>'+arrow(1,'Next pool','›')+'</div>'+
@@ -115,12 +131,15 @@ export function scout(price,act,note){
   const set=s.settings.sets[id]
   $('scoutTitle').textContent=({funds:'Franchise overview',squad:'Franchise squads',pool:'Player pool',help:'Auction guide'})[key]||pages[key]||(key==='set'?set.label:key==='team'?team(id).name:'Player profile')
   const contents={pool,help,funds:()=>sheet(key),squad:()=>sheet(key),
-   queue:()=>data.lots.filter(l=>['Current','Upcoming'].includes(l.state)).map(l=>tile(l)).join('')||'No upcoming lots.',
+   queue,
    player:()=>profile(id),directory:listing,sets,
-   set:()=>btn('sets','← All sets')+data.lots.slice(set.start,set.start+set.size).map(l=>tile(l)).join(''),
+   set:()=>btn('sets','← All sets')+grid(data.lots.slice(set.start,set.start+set.size).map(l=>tile(l)).join('')),
    mine:()=>explore(team(s.me)),team:()=>explore(team(id)),all:compare,
-   watch:()=>data.rows.filter(r=>s.watchlist.includes(r.p.id)).map(r=>tile(r)+bookmark(r.p)).join('')||'Open a player profile and choose Watch.',
-   results:()=>['Sold','Unsold'].map(state=>'<h3>'+state+'</h3>'+data.rows.filter(r=>r.state===state).map(r=>tile(r)).join('')).join('')
+   watch:()=>grid(data.rows.filter(r=>s.watchlist.includes(r.p.id)).map(r=>'<div class="watchCard">'+tile(r)+bookmark(r.p)+'</div>').join(''))+(s.watchlist.length?'':empty('Open a player profile and choose Watch to save a target.')),
+   results:()=>['Sold','Unsold'].map(state=>{
+    const rows=data.rows.filter(r=>r.state===state)
+    return '<h3>'+state+' · '+rows.length+'</h3>'+grid(rows.map(r=>tile(r)).join(''))
+   }).join('')
   }
   const scroll=body.querySelector('.tableWrap')
   const offset=scroll&&[scroll.scrollLeft,scroll.scrollTop]
@@ -135,6 +154,9 @@ export function scout(price,act,note){
   if(kind==='funds'||kind==='squad')franchise=id
   if(kind==='pool')category=Number(id)
   panel.dataset.kind=kind
+  const active=({team:'all',set:'sets',player:'directory',squad:'all',funds:'all'})[kind]||kind
+  for(const b of $('scoutNav').children)b.setAttribute('aria-current',b.dataset.page===active?'page':'false')
+  $('scoutContent').scrollTop=0
   for(const b of document.querySelectorAll('#browse button')){
    if(b.dataset.page===key)b.setAttribute('aria-current','page')
    else b.removeAttribute('aria-current')
@@ -176,7 +198,12 @@ export function scout(price,act,note){
   signature=sig
   if(!$('browse').childElementCount){
    $('browse').innerHTML=Object.entries(pages).map(([id,title])=>btn(id,title)).join('')
+   $('scoutNav').innerHTML=Object.entries(pages).slice(1).map(([id,title])=>btn(id,title)).join('')
    $('browse').firstElementChild.setAttribute('aria-current','page')
+  }
+  for(const nav of [$('browse'),$('scoutNav')]){
+   nav.querySelector('[data-page=queue]').hidden=s.status==='COMPLETED'
+   nav.querySelector('[data-page=results]').textContent=s.status==='COMPLETED'?'Sold & unsold':'Results'
   }
   if(library)return refresh()
   try{
@@ -185,27 +212,32 @@ export function scout(price,act,note){
  }
  function metrics(t){
   const a=t.squad,r=a.roles
-  const tags=[a.needed?'Incomplete · need '+a.needed:a.valid?'Valid':'Outside IPL limits']
+  const tags=[a.needed?'Need '+a.needed+' players':a.valid?'Valid squad':'Outside IPL limits']
   if(!a.slots)tags.push('Full squad')
   if(!a.foreignSlots)tags.push('Overseas limit')
   if(!r.WICKETKEEPER)tags.push('No keeper')
   if((r.BOWLER||0)<(s.plan.targets?.BOWLER??4))tags.push('Below bowling target')
-  return '<strong style="border-left:5px solid '+t.color+';padding-left:8px">#'+t.number+' '+t.name+'</strong>'+
-   '<p>'+a.total+'/25 · '+a.indian+' Indian · '+a.foreign+'/8 overseas<br>'+a.slots+' open slots · '+a.foreignSlots+' overseas slots<br>'+
-   price((t.budget??s.settings.budget)-t.purse)+' spent · '+price(t.purse)+' left<br>Per open slot '+(a.slots?price(t.purse/a.slots):'—')+'</p>'+
-   '<div class="figures">'+targetKeys.map(k=>'<span>'+names[k]+' '+(r[k]||0)+'</span>').join('')+'</div>'+
-   '<progress aria-label="Minimum squad progress" max="18" value="'+Math.min(a.total,18)+'"></progress>'+
-   Math.min(100,Math.floor(a.total/18*100))+'% of minimum · '+tags.join(' · ')+(s.settings.ipl?'':' · Legacy rules')
+  const values=[['Funds left',price(t.purse)],['Spent',price((t.budget??s.settings.budget)-t.purse)],['Per slot',a.slots?price(t.purse/a.slots):'—']]
+  return `<span class="clubLine">${crest(t)}<span><small>Bidder #${t.number}${t.id===s.me?' · You':''}</small><strong>${t.name}</strong></span></span>
+   <span class="clubCash">${values.map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join('')}</span>
+   <span class="pickTop"><strong>${a.total}/25 players</strong><span>${a.slots} slots left</span></span>
+   <progress aria-label="Progress to minimum squad" max="18" value="${Math.min(a.total,18)}"></progress>
+   <span>${a.indian} Indian · ${a.foreign}/8 overseas · ${a.foreignSlots} OS left</span>
+   <span class="roleStrip">${targetKeys.map(k=>'<span>'+names[k]+' <b>'+(r[k]||0)+'</b></span>').join('')}</span>
+   <span class="advice">${Math.min(100,Math.floor(a.total/18*100))}% of minimum · ${tags.join(' · ')}${s.settings.ipl?'':' · Legacy rules'}</span>`
  }
  function compare(){
-  return '<p>Role targets are advisory. Select any team to inspect purchases.</p>'+s.teams.map(t=>'<button class="pick" data-page="team:'+t.id+'">'+metrics(t)+'</button>').join('')
+  return '<div class="clubGrid">'+s.teams.map(t=>'<button class="pick clubCard" data-page="team:'+t.id+'">'+metrics(t)+'</button>').join('')+'</div><p>Role targets are advisory. Select a team to inspect purchases.</p>'
  }
  function explore(t){
   const purchases=owned(t)
-  return btn('funds:'+t.id,'Funds remaining')+btn('squad:'+t.id,'Squad list')+btn('all','Compare all teams')+metrics(t)+(t.id===s.me?planner(t,purchases):'')+roles.map(role=>{
+  const squad=roles.map(role=>{
    const items=purchases.filter(h=>h.profile.role===role)
-   return '<h3>'+names[role]+' · '+items.length+'</h3>'+items.map(h=>tile(data.lots[h.pos],'Purchase '+(purchases.indexOf(h)+1))).join('')
+   return '<h3>'+names[role]+' · '+items.length+'</h3>'+(items.length?grid(items.map(h=>tile(data.lots[h.pos],'Purchase '+(purchases.indexOf(h)+1))).join('')):'')
   }).join('')
+  return '<div class="teamActions">'+btn('funds:'+t.id,'Funds remaining')+btn('squad:'+t.id,'Squad list')+btn('all','Compare teams')+'</div>'+
+   '<div class="teamLayout"><div class="clubCard">'+metrics(t)+'</div><div class="teamRoster">'+
+   (t.id===s.me?planner(t,purchases):'')+(purchases.length?squad:empty('No purchases yet. Signed players will appear here by role.'))+'</div></div>'
  }
  function planner(t,purchases){
   const goals=targetDraft||s.plan.targets||{BATTER:4,BOWLER:4,WICKETKEEPER:1,'ALL-ROUNDER':2,FA:1,SP:1}
@@ -213,11 +245,11 @@ export function scout(price,act,note){
   const players=purchases.map(h=>h.profile)
   const xi=draft||s.plan.xi||{ids:[]}
   const choices=(key,list)=>'<label>'+key+'<select name="'+key+'" required><option value="">Choose</option>'+list.map(p=>'<option value="'+p.id+'" '+(xi[key]===p.id?'selected':'')+'>'+p.name+'</option>').join('')+'</select></label>'
-  return '<h3>My targets</h3>'+(missing.map(([k,n])=>names[k]+' +'+n).join(' · ')||'Targets met')+
+  return '<div class="planBox"><small>My targets</small><br>'+(missing.map(([k,n])=>names[k]+' +'+n).join(' · ')||'Targets met')+
    '<details '+(editing?'open':'')+'><summary>Edit advisory targets</summary><form id="targets">'+targetKeys.map(k=>'<label>'+names[k]+'<input required type="number" min="0" max="25" name="'+k+'" value="'+goals[k]+'"></label>').join('')+'<button>Save targets</button></form></details>'+
-   '<h3>Playing XI · private</h3><p>Choose 11 starters with up to four overseas. Suggestions rank by recorded appearances and include a keeper.</p>'+
+   '</div><details class="planBox" '+(draft?'open':'')+'><summary>Playing XI · private</summary><p>Choose 11 starters with up to four overseas. Suggestions rank by recorded appearances and include a keeper.</p>'+
    '<button id="suggest" class="alt">Suggest XI</button><form id="xi">'+players.map(p=>'<label><input type="checkbox" name="ids" value="'+p.id+'" '+(xi.ids.includes(p.id)?'checked':'')+'> '+p.name+' · '+origin(p)+'</label>').join('')+
-   choices('captain',players)+choices('keeper',players.filter(p=>p.role==='WICKETKEEPER'))+'<button>Save XI</button></form>'
+   choices('captain',players)+choices('keeper',players.filter(p=>p.role==='WICKETKEEPER'))+'<button>Save XI</button></form></details>'
  }
  body.onclick=e=>{
   if(e.target.id!=='suggest')return

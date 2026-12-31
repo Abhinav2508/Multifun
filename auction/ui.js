@@ -1,3 +1,7 @@
+import {record,photoURL} from './profiles.mjs'
+document.addEventListener('error',event=>{
+ if(event.target.matches?.('.photographed img'))event.target.remove()
+},true)
 import {auctionAudio} from './audio.mjs'
 import {scout} from './scout.js'
 import {roomChat} from './chat.js'
@@ -476,6 +480,14 @@ function announce(time){
   $('call').className=lot.phase==='INTERMISSION'?'transition':''
  }
 }
+function profileButton(p){
+ const data=record(p)
+ if(!data)return ''
+ const figures=data.stats??data.t20i
+ const summary=figures?[figures.runs!=null?figures.runs+' runs':'',figures.wickets!=null?figures.wickets+' wkts':''].filter(Boolean).join(' · '):''
+ const label=summary?(data.stats?'IPL':'T20I')+' · '+summary:'Player profile'
+ return '<button class="alt careerLink" data-page="player:'+p.id+'">'+label+' ›</button>'
+}
 function present(me){
  const p=s.player,lot=g(),cfg=s.settings,paused=s.status==='PAUSED'
  const set=cfg.sets[s.currentSet],marquee=set.label==='Marquee players'
@@ -488,7 +500,7 @@ function present(me){
  if(lastProfile!==id){
   lastProfile=id
   $('profile').innerHTML=phase==='INTERMISSION'?'<h2>'+set.label+' complete</h2>'+ $('setBar').innerHTML:
-   '<article>'+(marquee?'<small class="badge">★ Marquee player</small>':'')+(p?'<div id="watchCurrent"></div>':'')+card(p,price)+'</article>'
+   '<article>'+(marquee?'<small class="badge">★ Marquee player</small>':'')+(p?'<div id="watchCurrent"></div>':'')+card(p,price)+(p?profileButton(p):'')+'</article>'
  }
  const settled=['SOLD','UNSOLD'].includes(phase)
  const winner=team(lot.leader)
@@ -519,6 +531,8 @@ function present(me){
 }
 function render(){
  const host=s.me===s.host,me=team(s.me),lobby=s.status==='LOBBY',done=['COMPLETED','CANCELLED'].includes(s.status)
+ if(done&&document.body.classList.contains('liveArena'))toolsPanel.open('hall')
+ if(done||lobby)$('status').textContent=done?(s.status==='COMPLETED'?'Final':'Cancelled'):''
  toolsPanel.update(s)
  document.body.classList.toggle('liveArena',!lobby&&!done)
  arrangeHeader()
@@ -554,17 +568,17 @@ function render(){
   $('pauseTop').hidden=true
   sheet();more(false);cameras(false)
  }
+ const finished=s.status==='COMPLETED'
+ document.body.classList.toggle('finishedArena',finished)
+ $('finishTabs').hidden=!finished
+ if(!finished||!$('room').dataset.finish)recap('standings')
  if(lobby)return
  if(!done)report(s,price,name,owned)
  if(done){
   const ranked=[...s.teams].sort((a,b)=>rating(b)-rating(a)||b.purse-a.purse)
   const win=ranked.filter(t=>rating(t)===rating(ranked[0])&&t.purse===ranked[0].purse)
-  $('results').innerHTML=s.status==='CANCELLED'?'Room cancelled':`<small>Final standings · ${s.history.length} lots</small><h2 class="stamp">🏆 ${win.map(t=>name(t.id)).join(' & ')}</h2>`+
-   ranked.map(t=>`<div class="item"><button class="alt" data-page="team:${t.id}">${name(t.id)}</button> · ${rating(t)}/100 · ${price((t.budget??cfg.budget)-t.purse)} spent · ${price(t.purse)} left · ${roles(t).map(([k,v])=>k+' '+v.length).join(' / ')} · ${owned(t).map(x=>x.profile.name).join(', ')||'Empty squad'}</div>`).join('')
-  if(s.status==='COMPLETED'){
-   $('results').insertAdjacentHTML('beforeend',ranked.map(t=>'<button class="alt" data-page="team:'+t.id+'">'+name(t.id)+' · '+(t.squad.needed?'Incomplete · need '+t.squad.needed:t.squad.valid?'Valid squad':'Outside IPL limits')+'</button>').join(' '))
-   report(s,price,name,owned)
-  }
+  $('results').innerHTML=s.status==='CANCELLED'?'Room cancelled':finalBoard(ranked,win)
+  if(s.status==='COMPLETED')report(s,price,name,owned)
  }else{
   present(me)
  }
@@ -574,6 +588,32 @@ function render(){
  const filter=$('team').value
  $('team').innerHTML='<option value="">All buyers</option>'+options(s.teams);$('team').value=filter
  desk()
+}
+function recap(key){
+ $('room').dataset.finish=key
+ for(const b of $('finishTabs').children)b.setAttribute('aria-pressed',b.dataset.finish===key)
+}
+$('finishTabs').onclick=e=>{
+ const key=e.target.closest('button')?.dataset.finish
+ if(key)recap(key)
+}
+function finalBoard(ranked,win){
+ const sales=s.history.filter(h=>h.team)
+ const spent=sales.reduce((sum,h)=>sum+h.amount,0)
+ const top=sales.reduce((best,h)=>!best||h.amount>best.amount?h:best,null)
+ const trophy='<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M17 14H5q0 22 19 22M47 14h12q0 22-19 22M32 42v12m-12 3h24"/><path fill="currentColor" d="M16 8h32q0 34-16 34T16 8Z"/><path stroke="none" fill="#623391" d="m32 14 3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z"/></svg>'
+ return `<div class="podium">${trophy}<div><small>Auction complete · ${win.length>1?'Joint winners':'Winner'}</small>
+ <h2>${win.map(t=>name(t.id)).join(' & ')}</h2>${rating(win[0])}/100 strength · ${price(win[0].purse)} remaining</div>
+ <div class="recapNumbers"><span>Sold / lots<b>${sales.length} / ${s.history.length}</b></span><span>Total spent<b>${price(spent)}</b></span>
+ <span>Top signing<b>${top?top.profile.name+' · '+price(top.amount):'—'}</b></span></div></div>
+ <h3>Final standings</h3>`+ranked.map(t=>{
+  const a=t.squad
+  const rank=ranked.findIndex(x=>rating(x)===rating(t)&&x.purse===t.purse)+1
+  return `<button class="rankLine" data-page="team:${t.id}"><b>#${rank}</b>${crest(t)}
+   <span><strong>${name(t.id)}</strong>${a.total}/25 · ${a.needed?'Need '+a.needed:a.valid?'Valid squad':'Outside IPL limits'}</span>
+   <span class="rankSpend">Spent<b>${price((t.budget??s.settings.budget)-t.purse)}</b></span>
+   <span>Funds left<b>${price(t.purse)}</b></span><span>Strength<b>${rating(t)}/100</b></span><b>›</b></button>`
+ }).join('')
 }
 function options(teams){return teams.map(t=>'<option value="'+t.id+'">'+name(t.id)+'</option>').join('')}
 function owned(t){return s.history.filter(h=>h.team===t.id)}
@@ -597,7 +637,7 @@ function desk(){
   <p>${requirements(items)}</p><p>${roles(t).map(([role,x])=>role+' '+x.length).join(' · ')}</p>`+items.map(h=>'<div>'+h.profile.name+' · '+price(h.amount)+'</div>').join('')
  const f=id=>$(id).value
  $('history').innerHTML=s.history.filter(h=>(!f('result')||f('result')===h.result)&&(!f('team')||f('team')===h.team)&&(!f('role')||f('role')===h.profile.role)&&
-  (h.amount||0)>=+f('min')&&(!f('max')||(h.amount||0)<=+f('max'))).reverse().map(h=>`<div class="item"><b>${h.profile.name}</b> · Round ${h.round_no} · Base ${price(h.profile.base)} · ${h.count} bids · ${h.result} ${h.team?name(h.team)+' '+price(h.amount):''}</div>`).join('')||'No matching results yet.'
+  (h.amount||0)>=+f('min')&&(!f('max')||(h.amount||0)<=+f('max'))).reverse().map(h=>`<div class="saleRow"><span><strong>${h.profile.name}</strong>Round ${h.round_no} · Base ${price(h.profile.base)} · ${h.count} bid${h.count===1?'':'s'}</span><span>${h.team?name(h.team):''}</span><b>${h.team?'Sold · '+price(h.amount):h.result}</b></div>`).join('')||'No matching results yet.'
 }
 $('stats').oninput=desk
 function clock(){
@@ -614,7 +654,7 @@ function clock(){
  lastClock=time;announce(time)
  $('timer').textContent=time+'s'
  $('timer').style.setProperty('--left',Math.min(100,100*time/s.settings.seconds)+'%')
- if(scene&&!flat)scene(s,time,price)
+ if(scene&&!flat)scene(s,time,price,photoURL(s.player))
 }
 setInterval(clock,100)
 async function loadHall(){
@@ -627,7 +667,7 @@ async function loadHall(){
  loading=true
  try{
   scene??=(await import('./hall.js')).hall($('hall'),id=>toolsPanel.open('team:'+id),(await import('./prototype/venue.js')).venue)
-  scene(s,left(),price)
+  scene(s,left(),price,photoURL(s.player))
  }catch{flat=true;$('hall').parentElement.append($('teams'));$('cameraToggle').hidden=true;$('room').classList.add('flat');$('camera').hidden=true;$('hall').hidden=true;$('toggle').textContent='Try 3D';note('Using simplified view. Bidding is unchanged.')}
  finally{loading=false}
 }

@@ -63,15 +63,20 @@ export function hall(canvas,onTeam,createVenue){
   const ctx=c.getContext('2d')
   ctx.scale(c.width/1024,c.width/1024)
   let old=''
-  return (bg,lines)=>{
-   const key=bg+JSON.stringify(lines)
+  return (bg,lines,photo)=>{
+   const key=bg+JSON.stringify(lines)+(photo?.src||'')
    if(key===old)return
    old=key
    ctx.fillStyle=bg;ctx.fillRect(0,0,1024,1024*h/w)
+   if(photo){
+    const scale=Math.max(292/photo.naturalWidth,388/photo.naturalHeight)
+    const sw=292/scale,sh=388/scale
+    ctx.drawImage(photo,(photo.naturalWidth-sw)/2,(photo.naturalHeight-sh)*.26,sw,sh,10,12,292,388)
+   }
    ctx.textAlign='center';ctx.textBaseline='middle'
    for(const [s,size,y,color] of lines){
     ctx.font='900 '+size+'px system-ui';ctx.fillStyle=color
-    ctx.fillText(s,512,1024*h/w*y,956)
+    ctx.fillText(s,photo?658:512,1024*h/w*y,photo?676:956)
    }
    tex.needsUpdate=true
   }
@@ -463,7 +468,28 @@ export function hall(canvas,onTeam,createVenue){
  }
  new ResizeObserver(resize).observe(canvas)
  graphics()
- function update(s,time,price){
+ // Keep a single decoded photo and ignore stale loads after rapid lot changes.
+ let requested='',portrait=null,screenRows
+ function showLot(src,rows){
+  screenRows=rows
+  if(requested!==src){
+   requested=src
+   portrait=null
+   if(src){
+    const img=new Image()
+    img.decoding='async'
+    img.onload=()=>{
+     if(src!==requested)return
+     portrait=img
+     led('#111839',screenRows,img)
+     schedule()
+    }
+    img.src=src
+   }
+  }
+  led('#111839',rows,portrait)
+ }
+ function update(s,time,price,photo=''){
   const g=s.progress
   leader=s.teams.findIndex(t=>t.id===g.leader)
   spot.visible=halo.visible=false
@@ -507,7 +533,7 @@ export function hall(canvas,onTeam,createVenue){
    }
   }
   const pause=g.phase==='INTERMISSION'
-  led('#111839',[[s.status==='RUNNING'?g.phase+'    /    '+time+'s':s.status,55,.16,mint],
+  showLot(pause||!s.player?'':photo,[[s.status==='RUNNING'?g.phase+'    /    '+time+'s':s.status,55,.16,mint],
    [pause?'Up next':s.player?.name||'Mystery player',90,.43,'white'],
    [pause?s.settings.sets[s.currentSet+1]?.label:price(g.amount||s.player?.base||0)+'   '+(s.teams[leader]?.name||'Base price'),61,.70,gold],
    ['M U L T I F U N    /    A U C T I O N   A R E N A',21,.9,'#aaaee4']])

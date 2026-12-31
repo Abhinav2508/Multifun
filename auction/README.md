@@ -55,3 +55,15 @@ The host chooses **Add team** and confirms the pause. Select the full purse, the
 One invitation can be active at a time, up to ten total teams. Cancel the invitation before resuming without the guest. Ending the auction or transferring host invalidates an outstanding invitation. Pending requests survive refresh and restart. The new team can participate in the current open lot and future lots, including a host-started second chance. Previous results stay final. A short pool may leave the team incomplete.
 
 The existing room settings JSON stores the pending invitation and per-team initial purses. Only the host receives the invitation details. No schema update is required.
+
+## IPL profile snapshot
+
+The display-only records in `records.mjs` use the current catalogue ID plus a name and country check. There is no database migration. Older catalogues and mystery lots retain their existing presentation. Price and squad scoring still read the original catalogue.
+
+The new batting and bowling figures are derived from the [Cricsheet IPL JSON download](https://cricsheet.org/downloads/ipl_json.zip) under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/). The snapshot covers 1,243 matches through 31 May 2026. Each mapped row stores its Cricsheet person ID. Match counts use team sheets, so they can differ from the existing catalogue. Super overs are excluded. Runs are off the bat, balls faced exclude wides, and batting averages use dismissals. Bowling totals include wides and no-balls in runs conceded but exclude them from legal deliveries. Only wickets credited to the bowler are counted. Best figures rank wickets first and fewer runs second.
+
+For nine players without IPL figures, the separate `t20i` field uses Cricsheet men’s international T20 matches through 21 December 2026. These figures are labelled separately and never enter game ratings.
+
+The local WebP photos in `portraits/` come from Wikimedia Commons. Each file uses the matching record's author, Commons file title, attribution and licence link. Resized versions retain the stated source licence. No endorsement is implied. Keep the credit text, licence links and source links with the photos. Missing photos use the existing text presentation. No API key or external request is needed during play.
+
+Run `node auction/profiles.test.mjs` to validate the snapshot and image files.

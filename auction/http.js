@@ -2,7 +2,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
 const streams=new Map(),rates=new Map()
-const clients=['index.html','arena.css','ui.js','audio.mjs','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
+const clients=['profiles.mjs','records.mjs','index.html','arena.css','ui.js','audio.mjs','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
 const venueFiles=['analyst.gz', 'analyst.webp', 'braid01.webp', 'expert.gz', 'expert.webp', 'eyebrow002.webp', 'eyebrow005.webp', 'female_casualsuit01.webp', 'low-poly.webp', 'male_casualsuit01.webp', 'male_elegantsuit01.webp', 'owner.gz', 'owner.webp', 'shoes04.webp', 'short01.webp', 'short04.webp', 'delegate.js', 'venue.js', 'rounded.js']
 const actions=['logo','inviteSeat','requestSeat','seatStatus','approveSeat','cancelSeat','create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
 function limited(key,max,ms){
@@ -36,6 +36,14 @@ module.exports=async function handle(req,res){
   const url=req.url.split('?')[0]
   if(req.method==='GET'){
    const name=/^\/auction(?:\/[A-F0-9]{18})?\/?$/i.test(url)?'index.html':url.slice('/auction/'.length)
+   if(/^portraits\/ipl27-[1-9][0-9]{0,2}\.webp$/.test(name)){
+    const image=await fs.promises.readFile(path.join(__dirname,name)).catch(e=>{
+     if(e.code!=='ENOENT')throw e
+    })
+    if(!image)return send(404,{error:'Unknown portrait'})
+    res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'})
+    return res.end(image)
+   }
    if(name.startsWith('prototype/')&&venueFiles.includes(name.slice(10))){
     const asset=name.slice(10)
     const file=asset==='rounded.js'?path.resolve(path.dirname(require.resolve('three')),'../examples/jsm/geometries/RoundedBoxGeometry.js'):path.join(__dirname,name)
