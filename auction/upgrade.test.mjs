@@ -40,3 +40,28 @@ const result={me:'a',teams:[{...t,id:'a',name:'Aces'}],history:[{team:'a',profil
 assert.ok(awards(result).some(([k])=>k==='Bidding battle'))
 assert.match(reportCards(result),/Download squad PNG/)
 console.log('PASS recent form reconciles with IPL records, report and awards')
+
+const {biddingWar,targetWarning,extended}=await import('./social.mjs')
+const fight={status:'RUNNING',progress:{phase:'OPEN'},bids:['a','b','a','b'].map(bidder=>({bidder}))}
+assert.equal(biddingWar(fight),false)
+fight.bids.push({bidder:'a'})
+assert.equal(biddingWar(fight),true)
+fight.progress.phase='SOLD'
+assert.equal(biddingWar(fight),false)
+assert.equal(targetWarning(0,500,50,String),'')
+assert.equal(targetWarning(600,500,50,String),'')
+assert.match(targetWarning(550,500,50,String),/Near target/)
+assert.match(targetWarning(500,500,50,String),/At target/)
+assert.match(targetWarning(500,550,50,String),/Above target by 50/)
+assert.equal(extended(fight,{...fight,settings:{extension:true,reset:true}}),false)
+console.log('PASS bidding war start and stop, private ceiling thresholds and clock priority')
+
+const {nextBid}=require('./engine')
+const slabs={increments:'slabs',step:50}
+for(const base of [30,75,100,125,150,200])assert.equal(nextBid(slabs,{},base),base)
+for(const [amount,next] of [[30,35],[95,100],[100,110],[125,130],[130,140],[190,200],[200,220],[480,500],[500,525],[525,550]]){
+ assert.equal(nextBid(slabs,{amount},30),next)
+}
+assert.equal(nextBid({step:50},{amount:125},125),175)
+assert.equal(nextBid({step:50},{amount:125,step:25},125),150)
+console.log('PASS slab boundaries, first bid, rounding, legacy step and market crash')

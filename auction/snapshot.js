@@ -18,6 +18,14 @@ module.exports=async ({q,r,g,me,teams,ms,cfg},from)=>{
  const {invite,logos,...settings}=cfg
  const invitation=invite&&me.id===r.host?{id:invite.id,purse:invite.purse,
   pending:invite.pending&&{name:invite.pending.name,color:invite.pending.color}}:undefined
+ // Publish calculated steps only for visible open lots. Never mutate the saved
+ // progress step, which is reserved for the fixed-mode market crash.
+ let progress=g
+ if(cfg.increments==='slabs'&&g.phase==='OPEN'){
+  const {increment,nextBid}=require('./engine')
+  const next=nextBid(cfg,g,lot.profile.base)
+  progress={...g,step:increment(cfg,g,g.amount||lot.profile.base),followingStep:increment(cfg,g,next)}
+ }
  return {queue,invitation,plan:me.plan||{},chat:r.chat,offset,currentSet,watchlist:me.watchlist||[],id:r.id,code:r.code,title:r.title,host:r.host,status:r.status,settings,version:r.version,
-  progress:g,now:ms,due:Number(r.due),me:me.id,objective:me.objective,teams:publicTeams,history,bids,player:g.phase==='MYSTERY'?null:lot?.profile}
+  progress,now:ms,due:Number(r.due),me:me.id,objective:me.objective,teams:publicTeams,history,bids,player:g.phase==='MYSTERY'?null:lot?.profile}
 }

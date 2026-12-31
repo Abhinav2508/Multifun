@@ -1,5 +1,5 @@
 import {score as projected} from './rules.mjs'
-import {spectator,intercom} from './social.mjs'
+import {spectator,intercom,biddingWar,extended,targetWarning} from './social.mjs'
 import {reportCards,poster} from './awards.mjs'
 import {record,photoURL} from './profiles.mjs'
 document.addEventListener('error',event=>{
@@ -18,6 +18,18 @@ let s,players=[],offset=0,busy=false,watching=false,syncing=false,dirty=false,co
 let scene,flat=localStorage.arenaFlat==='yes',loading=false,lastClock='',message
 const team=id=>s.teams.find(t=>t.id===id)
 const audio=auctionAudio(note)
+const cinema=$('cinematic')
+cinema.checked=localStorage.arenaCinema!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+function cinematicPreference(on){
+ cinema.checked=on
+ localStorage.arenaCinema=on?'on':'off'
+ document.body.classList.toggle('stillArena',!on)
+}
+cinema.onchange=()=>{
+ cinematicPreference(cinema.checked)
+ scene?.focus(cinema.checked?'broadcast':'wide')
+}
+document.body.classList.toggle('stillArena',!cinema.checked)
 $('adaptive').checked=localStorage.arenaAdaptive!=='off'
 $('adaptive').onchange=()=>localStorage.arenaAdaptive=$('adaptive').checked?'on':'off'
 function voices(){
@@ -28,13 +40,23 @@ function voices(){
 voices()
 window.speechSynthesis?.addEventListener('voiceschanged',voices)
 $('voiceChoice').onchange=()=>localStorage.arenaVoice=$('voiceChoice').value
-for(const text of ['🔥','👏','😂','🤯','👀']){
+const reactions=['🔥','👏','😂','🤯','👀']
+for(const text of reactions){
  const b=document.createElement('button')
  b.className='alt';b.textContent=text;b.type='button'
  b.onclick=async()=>{try{chat.receive((await request('chat',{text})).chat)}catch(e){note(e.message)}}
  $('reactions').append(b)
 }
-const chat=roomChat(request,team)
+const chat=roomChat(request,team,(message,t)=>{
+ if(!reactions.includes(message.text)||$('play').hidden||document.hidden||Date.now()+offset-message.at>4000)return
+ const panel=$('cheers')
+ if(panel.childElementCount>=3)panel.firstElementChild.remove()
+ const chip=document.createElement('span')
+ chip.style.setProperty('--club',t.color)
+ chip.textContent=message.text+' '+t.name
+ panel.append(chip)
+ setTimeout(()=>chip.remove(),2200)
+})
 const name=id=>esc(team(id)?.name||'—')
 const g=()=>s.progress
 const next=()=>g().amount?g().amount+(g().step||s.settings.step):s.player?.base
@@ -90,6 +112,7 @@ async function watch(){
  }catch{network(false)}
  finally{watching=false;setTimeout(watch,2200)}
 }
+let extensionTimer
 function apply(x){
  if(s&&x.version<s.version)return
  network(true)
@@ -101,6 +124,13 @@ function apply(x){
   s.plan=x.plan;toolsPanel.update(s)
   if(s.watchlist.join()!==x.watchlist.join()){s.watchlist=x.watchlist;updateWatchlist();toolsPanel.update(s)}
   return
+ }
+ if(extended(s,x)){
+  clearTimeout(extensionTimer)
+  $('timer').classList.add('extended')
+  extensionTimer=setTimeout(()=>$('timer').classList.remove('extended'),1900)
+ }else if(s?.progress.pos!==x.progress.pos||x.progress.phase!=='OPEN'||x.status!=='RUNNING'){
+  $('timer').classList.remove('extended')
  }
  const initial=!s
  const launching=s?.status==='LOBBY'&&x.status==='RUNNING'
@@ -114,8 +144,8 @@ function apply(x){
   watch();setInterval(refresh,6000)
  }
  render()
- if(launching)entrance(x.teams)
- else if(previousCount&&x.teams.length>previousCount&&x.status==='PAUSED')entrance(x.teams.slice(previousCount))
+ if(launching&&cinema.checked)entrance(x.teams)
+ else if(cinema.checked&&previousCount&&x.teams.length>previousCount&&x.status==='PAUSED')entrance(x.teams.slice(previousCount))
  if(x.rejected)note(x.rejected)
  else if(previousCount&&x.teams.length>previousCount&&x.status==='PAUSED'){
   showSeatPanel(false)
@@ -226,6 +256,7 @@ function preset(){
  const quick=mode==='quick',solo=mode==='solo'
  setup.seconds.value=quick?10:mode==='mini'?15:60
  setup.reset.checked=!quick
+ setup.extension.checked=false
  setup.mystery.checked=mode==='mystery'
  setup.bots.max=Number(setup.capacity.value)-1
  setup.bots.value=solo?setup.bots.max:0
@@ -239,7 +270,19 @@ function preset(){
   custom:'Relaxed qualification from 1 purchase. Small pools may leave squads incomplete.'
  }[mode]
 }
+function syncIncrements(){
+ const slabs=setup.increments.value==='slabs'
+ $('slabGuide').hidden=!slabs
+ $('fixedStep').hidden=setup.step.disabled=slabs
+ setup.market.disabled=slabs
+ if(slabs)setup.market.checked=false
+}
+setup.increments.onchange=syncIncrements
+syncIncrements()
 setup.mode.onchange=preset
+// Full reset, late extension and fixed clock are mutually exclusive policies.
+setup.reset.onchange=()=>{if(setup.reset.checked)setup.extension.checked=false}
+setup.extension.onchange=()=>{if(setup.extension.checked)setup.reset.checked=false}
 setup.capacity.oninput=()=>{
  setup.bots.max=Math.max(0,Number(setup.capacity.value)-1)
  setup.bots.value=setup.mode.value==='solo'?setup.bots.max:Math.min(+setup.bots.value,+setup.bots.max)
@@ -257,14 +300,14 @@ form('configure',v=>{
   ids=short.map(p=>p.id)
  }
  if(!ids.length)return note('Choose at least one player')
- act('create',{...v,ids,bots:+v.bots,spectators:!!v.spectators,strict:!!v.strict,succession:!!v.succession,extension:!!v.extension,budget:Math.round(v.budget*100),capacity:+v.capacity,seconds:+v.seconds,step:+v.step,
+ act('create',{...v,ids,bots:+v.bots,spectators:!!v.spectators,strict:!!v.strict,succession:!!v.succession,extension:!!v.extension,budget:Math.round(v.budget*100),capacity:+v.capacity,seconds:+v.seconds,step:v.increments==='fixed'?+v.step:undefined,
   reset:!!v.reset,autopause:!!v.autopause,market:!!v.market,secondChance:!!v.secondChance,mystery:!!v.mystery})
 })
 form('join',v=>{
  const [room,fragment]=v.room.trim().split('#')
  const id=room.replace(/\/$/,'').split('/').pop().toUpperCase()
  if(!/^[A-F0-9]{18}$/.test(id))return note('Check the invitation code')
- location.assign('/auction/'+id+(/^seat=[a-f0-9-]{36}$/.test(fragment)?'#'+fragment:''))
+ location.assign('/auction/'+id+(fragment==='watch'||/^seat=[a-f0-9-]{36}$/.test(fragment)?'#'+fragment:''))
 })
 const inviteId=new URLSearchParams(location.hash.slice(1)).get('seat')
 const pendingKey='auctionPending:'+code
@@ -322,6 +365,11 @@ async function recover(secret){
  }catch(e){note(e.message)}
 }
 form('recover',v=>recover(v.key.trim()))
+$('shareBoard').onclick=async()=>{
+ const link=location.origin+'/auction/'+s.code+'#watch'
+ try{await navigator.clipboard.writeText(link);note('Spectator link copied')}
+ catch{prompt('Spectator link',link)}
+}
 $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);note('Invitation copied')}
  catch{prompt('Invitation',location.href)}
@@ -500,7 +548,7 @@ $('room').addEventListener('click',e=>{
  if(a==='addBot')return act(a,{version:s.version})
  act(a,{ready:!team(s.me).ready,id:$('transfer')?.value})
 })
-let lastProfile='',lastBid='',lastAnnouncement=''
+let lastProfile='',lastBid='',lastAnnouncement='',lastIntro=''
 // Keep the drawers above the actual dock height, including larger system text.
 new ResizeObserver(([entry])=>{
  if(entry.contentRect.height)document.body.style.setProperty('--dock',entry.target.offsetHeight+'px')
@@ -541,7 +589,9 @@ $('hideIntel').onclick=()=>{
 }
 $('camera').onclick=e=>{
  const mode=e.target.dataset.view
- if(mode){scene?.focus(mode);if(!['in','out'].includes(mode))cameras(false)}
+ if(mode){
+  if(mode==='broadcast'||mode==='bidder')cinematicPreference(true)
+  scene?.focus(mode);if(!['in','out'].includes(mode))cameras(false)}
 }
 $('teams').onclick=e=>{
  const id=e.target.closest('[data-team]')?.dataset.team
@@ -580,9 +630,26 @@ function announce(time){
  else if(time<=6)line='Going once…'
  else if(lot.leader)line=(s.bids.length>1?'Higher bid':'Opening bid')+' · '+team(lot.leader).name+' at '+price(lot.amount)
  else line=(set.label==='Marquee players'?'★ Marquee spotlight · ':'Introducing ')+s.player.name+' · Bidding open'
- if(lastAnnouncement!==line){
-  lastAnnouncement=line;$('call').textContent=line
-  $('call').className=lot.phase==='INTERMISSION'?'transition':''
+ const call=$('call')
+ const bidder=team(lot.leader)
+ const sale=s.status==='RUNNING'&&lot.phase==='SOLD'&&bidder
+ const key=lot.pos+'|'+line
+ if(lastAnnouncement!==key){
+  lastAnnouncement=key
+  call.className=lot.phase==='INTERMISSION'?'transition':''
+  if(sale){
+   call.style.setProperty('--win',bidder.color)
+   call.innerHTML=crest(bidder)+'<span><small>'+(bidder.id===s.me?'YOU WON':'SOLD')+' · '+esc(bidder.name)+'</small><strong>'+esc(s.player?.name||'Player')+'</strong></span><b>'+price(lot.amount)+'</b>'
+   call.classList.add('saleBanner')
+   if(bidder.id===s.me)call.classList.add('ourSale')
+  }else{
+   call.textContent=line
+   if(lot.phase==='OPEN'&&!bidder&&time>6&&s.status==='RUNNING'&&lastIntro!==lot.pos){
+    lastIntro=lot.pos
+    call.innerHTML='<span><small>LOT '+(lot.pos+1)+' · '+esc(set.label)+'</small><strong>'+esc(s.player.name)+'</strong></span><b>'+price(s.player.base)+'</b>'
+    call.classList.add('introBanner')
+   }
+  }
  }
 }
 function profileButton(p){
@@ -600,7 +667,7 @@ function present(me){
  const ready=s.teams.filter(t=>status(t,s,next())==='Eligible').length
  $('play').classList.toggle('marquee',marquee)
  $('status').textContent=(paused?'Paused':'Live')+'  /  Lot '+(lot.pos+1)+' of '+lot.total
- $('counts').textContent=ready+' eligible challengers · '+(lot.passed?.length||0)+' passed · Step '+price(lot.step||cfg.step)
+ $('counts').textContent=ready+' eligible challengers · '+(lot.passed?.length||0)+' passed'+(open?' · '+(lot.amount?'Step ':'After opening +')+price(lot.step||cfg.step):'')
  const id=lot.pos+'-'+p?.id+'-'+(phase==='INTERMISSION')
  if(lastProfile!==id){
   lastProfile=id
@@ -609,9 +676,11 @@ function present(me){
  }
  const settled=['SOLD','UNSOLD'].includes(phase)
  const winner=team(lot.leader)
+ const war=biddingWar(s)
+ $('leader').classList.toggle('war',war)
  const caption=paused?'Paused':settled?phase:!open?phase:passed?'Passed':lot.leader===s.me?'You lead':winner?'Current bid':'Opening price'
  const leader='<button class="bidInfo" '+(winner?'data-page="funds:'+winner.id+'"':'disabled')+'>'+
-  (winner?crest(winner):'')+'<span><small>'+caption+'</small><strong>'+price(lot.amount||p?.base||0)+'</strong>'+
+  (winner?crest(winner):'')+'<span><small>'+(war?'Bid war · '+s.bids.length:caption)+'</small><strong>'+price(lot.amount||p?.base||0)+'</strong>'+
   (winner?'<em>'+name(winner.id)+'</em>':'')+'</span></button>'
  $('leader').dataset.phase=phase
  if(lastBid!==leader){lastBid=leader;$('leader').innerHTML='<div class="raise">'+leader+'</div>'}
@@ -630,7 +699,6 @@ function present(me){
  $('poolButton').dataset.page='pool:'+s.currentSet
  $('mine').dataset.page='mine'
  $('mine').insertAdjacentHTML('beforeend','<button class="alt" data-page="mine">My squad · '+me.squad.total+'/25</button>')
- $('nextStrip').classList.toggle('war',s.bids.length>=5)
  const strip=$('nextStrip')
  const upcoming=s.queue.slice(lot.pos+1,lot.pos+6)
  strip.hidden=!upcoming.length
@@ -640,14 +708,16 @@ function present(me){
   row.textContent=id==null?'Mystery':toolsPanel.lookup(id)?.name||'Unavailable'
   return row
  }))
- $('call').classList.toggle('soldCall',phase==='SOLD')
- $('call').style.setProperty('--win',winner?.color||'#7746cc')
  const risk=lot.leader===s.me?lot.amount:next()
  const cap=s.plan.scouting?.[p?.id]?.max
  const advice=toolsPanel.advice(me)
- const warning=cap&&risk>cap?'Above target '+price(cap):advice&&risk>advice.limit?'Squad at risk':me.purse<cfg.budget*.2?'Low purse':risk>=me.purse*.35?'Large bid':''
+ const alert=targetWarning(cap,risk,(lot.leader!==s.me&&lot.followingStep)||lot.step||cfg.step,price)
+ const warning=alert||(advice&&risk>advice.limit?'Squad at risk':me.purse<cfg.budget*.2?'Low purse':risk>=me.purse*.35?'Large bid':'')
  $('warning').textContent=open&&p&&!passed&&risk<=me.purse?[warning,'After '+price(me.purse-risk),advice&&Number.isFinite(advice.limit)?'Max est. '+price(Math.max(0,advice.limit)):''].filter(Boolean).join(' · '):''
  $('warning').classList.toggle('risk',!!warning)
+ $('warning').classList.toggle('overTarget',!!cap&&risk>cap)
+ $('bid').classList.toggle('overTarget',!!cap&&open&&!passed&&lot.leader!==s.me&&risk>cap)
+ $('bid').setAttribute('aria-describedby','warning')
  lastClock='';clock();loadHall()
 }
 function render(){
@@ -665,10 +735,11 @@ function render(){
  $('lobby').hidden=!lobby;$('play').hidden=lobby||done;$('results').hidden=!done
  $('stats').hidden=lobby||s.status==='CANCELLED'
  const cfg=s.settings
+ $('shareBoard').hidden=!cfg.spectators
  $('strengthGuide').hidden=!!cfg.version
  $('newGuide').hidden=!cfg.version
  $('lobby').innerHTML=lobby?`<section><small>Invite code · ${code}</small><h2>${s.teams.length} / ${cfg.capacity} franchises</h2>
- <p>${cfg.mode||"Classic"} · ${cfg.minimum||18} to qualify · ${g().total} lots · ${price(cfg.budget)} each · ${cfg.seconds}s · ${price(cfg.step)} step · Reset ${cfg.reset?'on':'off'} · Host auto-pause ${cfg.autopause?'on':'off'}</p>
+ <p>${cfg.mode||"Classic"} · ${cfg.minimum||18} to qualify · ${g().total} lots · ${price(cfg.budget)} each · ${cfg.seconds}s · ${cfg.increments==='slabs'?'IPL-style slabs':price(cfg.step)+' step'} · Clock ${cfg.reset?'full reset':cfg.extension?'late extension (5s)':'fixed'} · Host auto-pause ${cfg.autopause?'on':'off'}</p>
  <div id="seats"></div><p>Save your recovery key privately before leaving this device.</p>
  ${button('ready',me.ready?'Not ready':'Ready up')}</section>`:''
  standings()
@@ -810,7 +881,8 @@ if(code){
   $('enter').querySelector(':scope > button').textContent='Request to join'
   seatMessage('Choose your team name and colour. The host must approve your request before you can bid.')
  }
- if(token)recover(token)
+ if(location.hash==='#watch')$('observe').click()
+ else if(token)recover(token)
  else if(localStorage.getItem(pendingKey))checkRequest()
 }else{
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith(key))){

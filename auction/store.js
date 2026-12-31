@@ -18,7 +18,12 @@ function label(x){
  return x.trim().replace(/ +/g,' ')
 }
 function settings(v){
- guard(integer(v.capacity,2,10)&&integer(v.budget,500,50000)&&integer(v.seconds,5,180)&&integer(v.step,1,500),'Check auction settings')
+ // Old clients supply a fixed step without an increments field.
+ const increments=v.increments??(v.step==null?'slabs':'fixed')
+ guard(increments==='slabs'||increments==='fixed','Unknown bid increments')
+ const step=increments==='slabs'?5:v.step
+ guard(increments==='fixed'||!v.market,'Market crash requires fixed increments')
+ guard(integer(v.capacity,2,10)&&integer(v.budget,500,50000)&&integer(v.seconds,5,180)&&integer(step,1,500),'Check auction settings')
  guard(v.format===undefined||['grouped','official'].includes(v.format),'Unknown catalogue')
  let rules={}
  if(v.mode){
@@ -27,7 +32,7 @@ function settings(v){
   rules={version:2,spectators:v.spectators===true,mode:v.mode,minimum:competitive?18:v.mode==='quick'?11:1,
    strict:competitive&&v.strict===true,extension:v.extension===true,succession:v.succession===true}
  }
- return {...rules,ipl:true,format:v.format,secondChance:v.secondChance===true,capacity:v.capacity,budget:v.budget,seconds:v.seconds,step:v.step,reset:v.reset!==false,
+ return {...rules,ipl:true,format:v.format,secondChance:v.secondChance===true,capacity:v.capacity,budget:v.budget,seconds:v.seconds,increments,step,reset:v.reset!==false,
   autopause:v.autopause!==false,mystery:v.mystery===true,market:v.market===true}
 }
 function store(url){

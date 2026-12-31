@@ -60,15 +60,21 @@ function score(ctx){
 export function auctionAudio(note){
  const music=document.getElementById('music'),voice=document.getElementById('voice')
  const choice=document.getElementById('voiceChoice')
+ const delivery=document.getElementById('delivery'),preview=document.getElementById('sampleVoice')
+ const styles={classic:[1.08,1],calm:[.93,.86],fast:[1.17,1.12]}
  const level=document.getElementById('musicLevel'),speech=window.speechSynthesis
  const storageKey='auctionAudio.v1'
  let prefs
  try{prefs=JSON.parse(window.localStorage.getItem(storageKey))}catch{}
+ if(delivery){
+  delivery.value=Object.hasOwn(styles,prefs?.delivery)?prefs.delivery:'classic'
+  delivery.onchange=save
+ }
  let musicOn=prefs?.music!==false,voiceOn=prefs?.voice!==false
  if(Number.isFinite(prefs?.volume))level.value=String(Math.max(0,Math.min(100,prefs.volume)))
  function save(){
   try{
-   window.localStorage.setItem(storageKey,JSON.stringify({music:musicOn,voice:voiceOn,volume:Number(level.value)}))
+   window.localStorage.setItem(storageKey,JSON.stringify({delivery:delivery?.value,music:musicOn,voice:voiceOn,volume:Number(level.value)}))
   }catch{} // Storage may be unavailable in private browsing.
  }
  let ctx,play,last,current,active=false,urgent=false,unlocked=false
@@ -98,7 +104,8 @@ export function auctionAudio(note){
   const voices=speech.getVoices().filter(v=>v.lang.startsWith('en'))
   const preferred=voices.find(v=>v.voiceURI===choice?.value)||voices.find(v=>v.lang==='en-IN')||voices[0]
   if(preferred)line.voice=preferred
-  line.rate=1.08
+  const [rate,pitch]=styles[delivery?.value]||styles.classic
+  line.rate=rate;line.pitch=pitch
   line.onend=line.onerror=e=>{
    if(current!==line)return
    current=null
@@ -142,6 +149,14 @@ export function auctionAudio(note){
  level.oninput=()=>{save();mix()}
  if(!speech||!window.SpeechSynthesisUtterance){
   voice.disabled=true;voice.textContent='Voice unavailable';voice.setAttribute('aria-pressed','false')
+ }
+ if(preview){
+  preview.disabled=voice.disabled
+  preview.onclick=()=>{
+   if(!voiceOn)return note('Turn on the auctioneer to hear a preview.')
+   unlock({type:'click'})
+   speak('Welcome to Auction Arena. Bidding is open!')
+  }
  }
  voice.onclick=()=>{
   unlock({type:'click'})

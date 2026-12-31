@@ -215,10 +215,17 @@ export async function delegate(role,seat,phase,variant=0,standing=false,prop=nul
   // Base pose is rebuilt above, so a quality change cannot leave a raised wrist.
   if(expressive&&!distant){
    const beat=t*.84+edition*2.1
-   const consult=Math.max(0,Math.sin(beat*.52))**4
+   // One rhythm per table. The side seats turn in as the owner speaks.
+   const exchange=time*.47+variant*1.17
+   const consult=Math.max(0,Math.sin(exchange-phase*.13))**4*(1-bid)*(1-win)
+   const laptop=phase===2?0:Math.max(0,-Math.sin(exchange))**5*(1-bid)*(1-win)
    const nod=Math.sin(beat*5)*consult
-   const cheer=win*Math.sin(t*9)
+   const cheer=win*Math.sin(time*9+phase*.28)
    const glance=phase===1?1:-1
+   bones[1].rotation.x+=.07*laptop
+   bones[2].rotation.x+=.22*laptop
+   bones[2].rotation.y+=glance*(.21*win+.14*bid)
+   bones[5].rotation.x+=laptop*.075*Math.sin(time*11)
    bones[1].rotation.x+=.045*consult-.045*bid
    bones[1].rotation.y+=glance*.095*consult
    bones[2].rotation.y+=glance*.19*consult+loss*.09*Math.sin(t*8)

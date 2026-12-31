@@ -150,12 +150,14 @@ export function scout(price,act,note){
    '<p class="hint">— Unavailable in this catalogue. Select a name for player details.</p>'
  }
  function help(){
-  const step=price(s.progress.step||s.settings.step)
+  const increments=s.settings.increments==='slabs'
+   ?'Below ₹1 Cr add ₹5 L. At ₹1 Cr, ₹2 Cr and ₹5 Cr the step rises to ₹10 L, ₹20 L and ₹25 L respectively. ₹1.25 Cr goes to ₹1.30 Cr, then ₹1.40 Cr.'
+   :'Each new bid adds '+price(s.progress.step||s.settings.step)+' on this lot.'
   return '<div class="guide">'+[
    ['Strategy room','Open a profile to save a private price ceiling, note and alternative. Watched players prompt you two lots ahead.'],
    ['Qualification','Minimum '+(s.settings.minimum||18)+' players. '+(s.settings.version?'Save a Playing XI under My team before the final lot, or the game selects one.':'Classic scoring applies.')],
    ['Budget estimate','Maximum estimate assumes you can buy the cheapest remaining eligible players at base price. '+(s.settings.strict?'The server enforces this reserve.':'The estimate is advisory.')],
-   ['↑ Bid','The first bid is the base price. Each new bid adds '+step+' on this lot. The button shows your next offer. A leading bid is binding.'],
+   ['↑ Bid','The first bid is the base price. '+increments+' The button shows your next offer. A leading bid is binding.'],
    ['↷ Pass','Pass skips this player only. You cannot rejoin this lot. The leading bidder cannot pass.'],
    ['◷ Countdown','Bidding ends at zero or when no challenger remains. '+(s.settings.reset?'A valid bid resets the clock.':s.settings.extension?'Bids leave at least five seconds.':'Bids do not reset this clock.')],
    ['₹ Purse','A winning bid is deducted when the player is sold. Open your funds to check spending and inspect other teams.'],

@@ -83,3 +83,25 @@ restored.update(s,20)
 restored.update(s,3)
 assert.equal(notes.length+spoken.length,count)
 console.log('PASS default-on audio, gesture unlock and saved mute and volume settings')
+
+buttons.delivery={}
+buttons.sampleVoice={}
+buttons.voiceChoice={value:'english'}
+let sample
+window.speechSynthesis.getVoices=()=>[{lang:'en-IN',voiceURI:'english'}]
+window.speechSynthesis.speak=u=>{sample=u}
+auctionAudio(assert.fail)
+buttons.voice.onclick()
+buttons.delivery.value='calm'
+buttons.delivery.onchange()
+buttons.sampleVoice.onclick()
+assert.equal(sample.voice.voiceURI,'english')
+assert.equal(sample.rate,.93)
+assert.match(sample.text,/Welcome/)
+buttons.delivery.value='fast'
+buttons.delivery.onchange()
+buttons.sampleVoice.onclick()
+assert.equal(sample.rate,1.17)
+auctionAudio(assert.fail)
+assert.equal(buttons.delivery.value,'fast')
+console.log('PASS voice choice, delivery preview and preference recovery')

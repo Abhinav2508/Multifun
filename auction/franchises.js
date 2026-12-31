@@ -52,7 +52,7 @@ async function step(ctx){
  const multiplier=[p.base>=150?1.65:.87,.76,p.status==='Uncapped'?1.65:.78,p.role==='BOWLER'?1.4:.75,1,rating.recent*1.65][style]
  const need=(me.squad.roles[p.role]||0)<({BATTER:4,BOWLER:5,WICKETKEEPER:2,'ALL-ROUNDER':3}[p.role]||0)
  const ceiling=Math.round(Math.max(p.base,rating.value)*multiplier*(need?1.2:.75)*(cfg.budget/10000))
- const price=g.amount?g.amount+(g.step||cfg.step):p.base
+ const price=engine.nextBid(cfg,g,p.base)
  const cap=(await engine.limits(q,r,g,cfg,[me],p))[me.id]??me.purse
  const reserve=Math.max(0,(cfg.minimum??18)-me.players.length-1)*30
  const actor={...ctx,me,ms}

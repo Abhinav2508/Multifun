@@ -723,7 +723,6 @@ body:has(#scout:not([hidden])){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
  .liveArena #profile article{animation:awardIn .32s ease-out}
  .liveArena .stage #call.soldCall{animation:awardIn .45s ease-out}
- .liveArena #nextStrip.war{background:linear-gradient(120deg,#87343e,#572077);border-color:var(--gold);animation:awardIn .4s ease-out}
 }
 
 /* Short, non-blocking franchise introductions on the existing hall. */
@@ -742,3 +741,52 @@ body:has(#scout:not([hidden])){overflow:hidden}
 @keyframes arenaEnter{from{opacity:0;transform:translateY(-18px) scale(.88)}to{opacity:1;transform:none}}
 @keyframes arenaExit{to{opacity:0;transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){#arrivals:not([hidden]){display:none}}
+
+/* One live region for opening lots, calls and the confirmed sale. */
+.liveArena #room #call:is(.introBanner,.saleBanner){
+ display:inline-flex;align-items:center;text-align:left;gap:12px;max-width:96%;
+ padding:7px 16px;border-radius:5px;border:1px solid #ffffff42;border-left:5px solid var(--gold);
+ background:linear-gradient(112deg,#452078f5,#130d26f5 70%);box-shadow:0 5px 18px #06011850;
+ color:white;font-variant-numeric:tabular-nums
+}
+.liveArena #room #call.saleBanner{
+ background:linear-gradient(110deg,var(--win) -60%,#180e2af7 65%);border-color:#ffd483aa
+}
+#call:is(.introBanner,.saleBanner) span{min-width:0}
+#call:is(.introBanner,.saleBanner) :is(strong,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#call:is(.introBanner,.saleBanner) small{font-size:.77em;letter-spacing:.07em;color:#ffde98;text-transform:uppercase}
+#call:is(.introBanner,.saleBanner) b{white-space:nowrap;padding-left:12px;border-left:1px solid #ffffff52;font-size:1.15em}
+#call.saleBanner .crest{flex:none;width:2.1em;height:2.4em;font-size:1em}
+@media(prefers-reduced-motion:no-preference){
+ .liveArena:not(.stillArena) #call:is(.saleBanner,.introBanner)>*{animation:lowerThird .42s cubic-bezier(.2,.8,.3,1) both}
+ .liveArena:not(.stillArena) #call.saleBanner b{animation-delay:.12s}
+ @keyframes lowerThird{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+}
+@media(max-height:480px){
+ .liveArena #room #call:is(.saleBanner,.introBanner){gap:6px;padding:4px 8px}
+}
+
+/* Live cues stay separate from the upcoming names and don't intercept input. */
+.liveArena #leader.war{border-radius:10px;background:linear-gradient(100deg,#a6374659,#75344738)}
+.liveArena #leader.war small{color:#ffce83;letter-spacing:.06em;font-weight:900;text-transform:uppercase}
+.liveArena #room #warning.overTarget:not(:empty){border:1px solid #ffab8c;color:#fff1dc;background:#7d1f36}
+.liveArena #room #bid.overTarget:not(:disabled){outline:2px solid #ffaf78;outline-offset:2px}
+.liveArena #timer.extended{position:relative;color:#9dffdf;box-shadow:0 0 0 2px #82ffd0}
+#timer.extended::after{content:'Extended';position:absolute;bottom:calc(100% + 2px);background:#004c40;color:#bdffe3;padding:2px 5px;font:800 10px system-ui;border-radius:5px}
+#cheers{position:absolute;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;display:grid;justify-items:center;gap:4px;width:36%;z-index:2}
+#cheers span{max-width:100%;padding:4px 9px;background:#130c25ed;border-radius:6px;border-left:4px solid var(--club);font-size:clamp(11px,1.1vw,16px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#reactions button{flex:1;padding:5px;font-size:19px;min-height:40px}
+#call.ourSale{position:relative;box-shadow:0 0 18px #ffd9734a}
+@media(prefers-reduced-motion:no-preference){
+ .liveArena:not(.stillArena) #leader.war .bidInfo{animation:bidSurge .55s ease-out}
+ .liveArena:not(.stillArena) #cheers span{animation:cheerIn .22s ease-out}
+ .liveArena:not(.stillArena) #call.ourSale::before,.liveArena:not(.stillArena) #call.ourSale::after{
+  content:'';position:absolute;top:20%;left:14%;width:5px;height:7px;background:#ffd478;opacity:0;
+  box-shadow:16px -8px var(--win),-18px 3px white,30px 5px #ffe496,-30px -12px var(--win);
+  animation:saleSpark .95s ease-out
+ }
+ .liveArena:not(.stillArena) #call.ourSale::after{left:86%;animation-delay:.14s}
+ @keyframes saleSpark{0%{opacity:0}25%{opacity:1}100%{transform:translateY(-46px) rotate(55deg);opacity:0}}
+ @keyframes bidSurge{0%{box-shadow:inset 0 0 0 2px #ffcd83;background:#aa3249}100%{box-shadow:inset 0 0 0 0 transparent}}
+ @keyframes cheerIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}

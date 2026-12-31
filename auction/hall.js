@@ -26,7 +26,7 @@ export function hall(canvas,onTeam,createVenue){
  const adaptive=document.getElementById('adaptive')
  const quality={value:preferred.value}
  const levels=['low','medium','high']
- let fastFrames=0,lastChange=0
+ let fastFrames=0,lastChange=0,sampleAt=0
  function graphics(){
   slowFrames=fastFrames=0
   const status=document.getElementById('qualityStatus')
@@ -82,6 +82,12 @@ export function hall(canvas,onTeam,createVenue){
    if(key===old)return
    old=key
    ctx.fillStyle=bg;ctx.fillRect(0,0,1024,1024*h/w)
+   if(w>10){
+    ctx.fillStyle='#2e1c56';ctx.fillRect(0,0,1024,108)
+    ctx.fillStyle='#271a45';ctx.fillRect(0,330,1024,82)
+    ctx.fillStyle='#fcc46c';ctx.fillRect(0,105,1024,3)
+    for(let i=0;i<10;i++)ctx.fillRect(992-10*i,355,4,25)
+   }
    if(photo){
     const scale=Math.max(292/photo.naturalWidth,388/photo.naturalHeight)
     const sw=292/scale,sh=388/scale
@@ -108,6 +114,7 @@ export function hall(canvas,onTeam,createVenue){
    mesh(scene,cube,i%3?trim:brass,x,5,-10.2,.06,10,.05)
   }
  }
+ const wings=[]
  const stage=group(scene,0,0,-9)
  mesh(stage,cube,'#161836',0,4,-6,29,13,.5)
  // Three curved risers and illuminated apron.
@@ -124,7 +131,8 @@ export function hall(canvas,onTeam,createVenue){
    mesh(wing,cube,i%2?brass:trim,i,3.7,.47,.05,7.6,.05)
   }
   const flag=display(wing,0,4.5,.55,3,4)
-  flag('#271f58',[['★',420,.3,gold],['AUCTION',174,.59,'white'],['ARENA',214,.73,mint]])
+  wings.push(flag)
+  flag('#271f58',[['AA',360,.28,gold],['AUCTION',174,.59,'white'],['ARENA',214,.73,mint]])
   const beam=new T.MeshBasicMaterial({color:0x6fb9ff,transparent:true,opacity:.10,depthWrite:false})
   for(let i=0;i<3;i++){
    const x=sign*(5.5+i*1.7)
@@ -136,6 +144,10 @@ export function hall(canvas,onTeam,createVenue){
  mesh(stage,cube,navy,0,4.48,-5.42,11.5,4.9,.5)
  for(const y of [2.09,6.87])mesh(stage,cube,brass,0,y,-5.14,11.45,.06,.1)
  const led=display(stage,0,4.48,-5.12,11.2,4.5)
+ // An illuminated edge sweeps across the board without re-uploading the player texture.
+ const reveal=mesh(stage,cube,trim,0,6.76,-5.04,1,.055,.035)
+ reveal.visible=false
+ let introduced='',introAt=-Infinity
  const skin=['#ab603f','#ffbc89','#d78152','#804635']
  function person(parent,color,n){
   mesh(parent,ball,color,0,.82,0,.81,1.18,.65)
@@ -328,9 +340,27 @@ export function hall(canvas,onTeam,createVenue){
   readout()
  })
  let raf,leader=-1,lastLot=-1,lastAmount=0,zoom=1,view='broadcast',baseFov=40
- let idleTimer
+ let idleTimer,renderDue=0
  let hold,drag,dragged=false,frameAt=0
  const controls=document.getElementById('camera')
+ const cinematic=document.getElementById('cinematic')
+ const autoView=()=>cinematic?.checked===false?'wide':'broadcast'
+ let bidAt=-Infinity
+ function podium(){
+  clearTimeout(hold)
+  eye.set(2.1,3.05,stage.position.z+2.9)
+  target.set(venue?2.85:0,2.59,stage.position.z-1.95)
+  zoom=1.23
+  schedule()
+ }
+ function celebration(){
+  clearTimeout(hold)
+  const g=seats[leader].g
+  eye.copy(g.localToWorld(new T.Vector3(.86,2.52,Math.max(4.65,6/camera.aspect))))
+  target.copy(g.localToWorld(new T.Vector3(0,1.65,.13)))
+  zoom=1.04
+  schedule()
+ }
  function mode(name){
   clearTimeout(hold)
   view=name;shot=''
@@ -368,18 +398,15 @@ export function hall(canvas,onTeam,createVenue){
    zoom=T.MathUtils.clamp(zoom*(action==='in'?1.18:1/1.18),.76,2.7)
   }else if(action==='free')manual()
   else{
-   mode(action==='reset'?'broadcast':action)
+   mode(action==='reset'?autoView():action)
    panorama()
    if(action==='stage'){
     eye.set(0,6.3,stage.position.z+10);target.set(0,3.66,stage.position.z-4)
    }else if(action==='mine')desk(mySeat)
    else if(action==='top'){
     eye.set(0,37,1.5);target.set(0,0,1.4)
-   }else if(action==='podium'){
-    const g=seats[mySeat].g
-    eye.copy(g.localToWorld(new T.Vector3(0,3.7,2)))
-    target.set(0,3.8,stage.position.z-4)
-   }else if((action==='bidder'||action==='broadcast')&&leader>=0)follow()
+   }else if(action==='podium')podium()
+   else if((action==='bidder'||action==='broadcast')&&leader>=0)follow()
   }
   schedule()
  }
@@ -410,18 +437,20 @@ export function hall(canvas,onTeam,createVenue){
   const move={ArrowLeft:[-35,0],ArrowRight:[35,0],ArrowUp:[0,35],ArrowDown:[0,-35]}[e.key]
   if(move){e.preventDefault();orbitBy(...move)}
  })
- mode('broadcast')
+ mode(autoView())
  function schedule(){
   clearTimeout(idleTimer)
   if(!raf)raf=requestAnimationFrame(render)
  }
  function render(now){
   raf=null
+  if(canvas.hidden||document.hidden){frameAt=0;return}
   // Ignore low-frequency idle redraws. Only sample consecutive animation frames.
-  const delta=now-frameAt
-  if(adaptive?.checked&&frameAt&&delta>0&&delta<500&&!document.hidden){
-   slowFrames=delta>40?slowFrames+1:Math.max(0,slowFrames-2)
-   fastFrames=delta<25?fastFrames+1:Math.max(0,fastFrames-4)
+  const tick=now-sampleAt
+  sampleAt=now
+  if(adaptive?.checked&&frameAt&&tick>0&&tick<500&&!document.hidden){
+   slowFrames=tick>40?slowFrames+1:Math.max(0,slowFrames-2)
+   fastFrames=tick<25?fastFrames+1:Math.max(0,fastFrames-4)
    const level=levels.indexOf(quality.value)
    const down=slowFrames>=30&&level>0
    const up=fastFrames>=180&&level<levels.indexOf(preferred.value)
@@ -431,6 +460,11 @@ export function hall(canvas,onTeam,createVenue){
     graphics()
    }
   }
+  // Pace GPU work while moving. Keep sampling the browser's animation ticks
+  // independently so a deliberate 30 fps cap never looks like a slow GPU.
+  const interval=1000/(quality.value==='low'?30:quality.value==='medium'?45:60)
+  if(frameAt&&now+1<renderDue&&!reduced){schedule();return}
+  renderDue=frameAt?Math.max(renderDue+interval,now):now+interval
   const elapsed=frameAt?Math.min(90,now-frameAt):16
   const k=reduced?1:1-Math.exp(-elapsed/170)
   frameAt=now
@@ -454,6 +488,12 @@ export function hall(canvas,onTeam,createVenue){
   camera.fov+=(baseFov/zoom-camera.fov)*k;camera.updateProjectionMatrix()
   const orbitDelta=Math.abs(from.radius-to.radius)+Math.abs(from.phi-to.phi)+Math.abs(Math.sin((from.theta-to.theta)/2))
   let moving=orbitDelta+aim.distanceTo(target)+Math.abs(camera.fov-baseFov/zoom)>.005
+  const sweep=(now-introAt)/850
+  reveal.visible=sweep>=0&&sweep<1&&quality.value!=='low'&&cinematic?.checked!==false
+  if(reveal.visible){
+   reveal.position.x=-5+10*sweep
+   moving=true
+  }
   let reaction=0
   seats.forEach(({arm,personRoot,began,band,won},i)=>{
    const age=Math.max(0,now-began)
@@ -537,7 +577,7 @@ export function hall(canvas,onTeam,createVenue){
   }
   const changed=g.pos!==lastLot
   if(changed){
-   lastLot=g.pos;lastAmount=0;inspected=view==='mine'?mySeat:-1
+   lastLot=g.pos;lastAmount=0;bidAt=-Infinity;inspected=view==='mine'?mySeat:-1
    seats.forEach(seat=>{seat.began=seat.lost=seat.won=-5000})
    if(view==='bidder'||view==='broadcast'){clearTimeout(hold);panorama()}
   }
@@ -557,23 +597,37 @@ export function hall(canvas,onTeam,createVenue){
    const confirmed=s.bids[0]
    if(confirmed&&confirmed.bidder===g.leader&&confirmed.amount===g.amount&&s.now-Number(confirmed.at_ms)<2200){
     inspected=view==='mine'?mySeat:-1;readout()
+    bidAt=Date.now()-Math.max(0,s.now-Number(confirmed.at_ms))
     if(view==='bidder'||view==='broadcast')follow()
    }
   }
-  const nextShot=g.phase==='SOLD'?'winner':g.phase==='OPEN'&&!g.leader&&time<=3?'podium':'wide'
-  if(view==='broadcast'&&!reduced&&shot!==g.pos+nextShot){
+  // A late paddle takes precedence over the countdown. Never cut on a provisional bid.
+  const closing=g.phase==='OPEN'&&time<=3&&Date.now()-bidAt>=1100
+  const nextShot=g.phase==='SOLD'?'winner':closing?'podium':'wide'
+  if(view==='broadcast'&&!reduced&&s.status==='RUNNING'&&shot!==g.pos+nextShot){
    shot=g.pos+nextShot
-   if(nextShot==='winner'&&leader>=0)follow()
-   else if(nextShot==='podium'){
-    clearTimeout(hold)
-    eye.set(0,6.3,stage.position.z+10);target.set(0,3.66,stage.position.z-4)
-   }else if(!g.leader)panorama()
+   if(nextShot==='winner'&&leader>=0)celebration()
+   else if(nextShot==='podium')podium()
+   else if(!g.leader)panorama()
   }
   const pause=g.phase==='INTERMISSION'
-  showLot(pause||!s.player?'':photo,[[s.status==='RUNNING'?g.phase+'    /    '+time+'s':s.status,55,.16,mint],
+  const franchise=s.teams[leader]
+  const sold=g.phase==='SOLD'&&franchise
+  const mark=franchise?.logo?.split(':')[1]||franchise?.name.split(' ').map(w=>w[0]).join('').slice(0,3).toUpperCase()
+  for(const wing of wings){
+   if(franchise&&!pause)wing(franchise.color,[[mark,365,.26,'white'],[sold?'SOLD':'LEADING',112,.55,gold],[franchise.name,115,.71,'white']])
+   else wing('#271f58',[['AA',360,.28,gold],['AUCTION',174,.59,'white'],['ARENA',214,.73,mint]])
+  }
+  if(s.player&&g.phase==='OPEN'&&introduced!==g.pos){
+   introduced=g.pos
+   if(!reduced&&!franchise&&time>3&&quality.value!=='low'&&cinematic?.checked!==false)introAt=performance.now()
+  }
+  if(g.phase!=='OPEN'||franchise||s.status!=='RUNNING')introAt=-Infinity
+  const heading=s.status!=='RUNNING'?s.status:sold?'SOLD   /   '+franchise.name:g.phase==='OPEN'?'LOT '+(g.pos+1)+'    /    '+time+'s':g.phase
+  showLot(pause||!s.player?'':photo,[[heading,55,.16,sold?gold:mint],
    [pause?'Up next':s.player?.name||'Mystery player',90,.43,'white'],
    [pause?s.settings.sets[s.currentSet+1]?.label:price(g.amount||s.player?.base||0)+'   '+(s.teams[leader]?.name||'Base price'),61,.70,gold],
-   ['M U L T I F U N    /    A U C T I O N   A R E N A',21,.9,'#aaaee4']])
+   [pause?'AUCTION ARENA':s.settings.sets?.[s.currentSet]?.label||'MULTIFUN    /    AUCTION ARENA',26,.9,'#d6c9fb']])
   schedule()
  }
  update.focus=focus

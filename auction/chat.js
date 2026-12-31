@@ -1,5 +1,5 @@
 // Room chat has its own sequence. It must never lock the bid button or advance the lot.
-export function roomChat(request,team){
+export function roomChat(request,team,onMessage){
  const el=id=>document.getElementById(id)
  const toggles=[el('chatToggle'),el('liveChat')]
  let trigger=toggles[0]
@@ -32,6 +32,7 @@ export function roomChat(request,team){
    text.textContent=m.text
    row.append(author,text);log.append(row)
    latest=m.id
+   if(!initial)onMessage?.(m,t)
   }
   while(log.childElementCount>50)log.firstElementChild.remove()
   if(initial||!panel.hidden)seen=latest

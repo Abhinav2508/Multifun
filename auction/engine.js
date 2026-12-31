@@ -1,6 +1,16 @@
 const squad=require('./squad')
 const catalogue=require('./catalogue')
 // Integer lakh amounts only. Calls run under aa_rooms FOR UPDATE.
+// Slabs apply to the current accepted price. Never round the opening bid.
+function increment(cfg,g,amount){
+ if(cfg.increments!=='slabs')return g.step||cfg.step
+ if(amount<100)return 5
+ if(amount<200)return 10-amount%10 // 125 -> 130, then 140
+ return amount<500?20:25
+}
+function nextBid(cfg,g,base){
+ return g.amount?g.amount+increment(cfg,g,g.amount):base
+}
 async function limits(q,r,g,cfg,teams,player){
  if(!cfg.strict)return {}
  const {outlook}=await import('./rules.mjs')
@@ -15,7 +25,7 @@ async function bid({q,r,g,me,ms,cfg,guard},v){
  guard(typeof v.request==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v.request),'Invalid request ID')
  const [lot]=await q('SELECT profile FROM aa_lots JOIN aa_players ON id=player WHERE room=$1 AND pos=$2 AND result IS NULL',r.id,g.pos)
  if(cfg.ipl)guard(!squad.blocked(me,lot.profile),squad.blocked(me,lot.profile))
- const price=g.amount?g.amount+(g.step||cfg.step):lot.profile.base
+ const price=nextBid(cfg,g,lot.profile.base)
  guard(v.amount===price,'Incorrect bid increment')
  guard(me.purse>=price,'Insufficient purse')
  if(cfg.strict)guard(price<=(await limits(q,r,g,cfg,[me],lot.profile))[me.id],'Reserve funds to complete your squad')
@@ -36,7 +46,7 @@ async function pass(ctx,v){
 async function settleIfDone(ctx){
  const {q,r,g,cfg,teams}=ctx
  // A host-enabled market crash can make another bid affordable.
- const minimum=g.step||(cfg.market?Math.ceil(cfg.step/2):cfg.step)
+ const minimum=cfg.market&&!g.step?Math.ceil(cfg.step/2):increment(cfg,g,g.amount)
  const player=(await q('SELECT profile FROM aa_lots JOIN aa_players ON id=player WHERE room=$1 AND pos=$2',r.id,g.pos))[0].profile
  const cost=g.leader?g.amount+minimum:player.base
  const caps=await limits(q,r,g,cfg,teams,player)
@@ -98,4 +108,4 @@ async function control(ctx,a){
   complete(r)
  }
 }
-module.exports={limits,bid,pass,expire,control,open,settleIfDone}
+module.exports={increment,nextBid,limits,bid,pass,expire,control,open,settleIfDone}

@@ -1,6 +1,23 @@
 import {portrait} from './profiles.mjs'
 const $=id=>document.getElementById(id)
 const escapeText=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+// All cues use public lot state except for the local participant's ceiling.
+export function biddingWar(s){
+ return s.status==='RUNNING'&&s.progress.phase==='OPEN'&&s.bids.length>=5&&
+  new Set(s.bids.map(b=>b.bidder)).size>1
+}
+export function extended(previous,current){
+ return current.status==='RUNNING'&&previous?.status==='RUNNING'&&
+  current.settings.extension&&!current.settings.reset&&previous.progress.pos===current.progress.pos&&
+  current.progress.phase==='OPEN'&&current.progress.amount>(previous.progress.amount||0)&&
+  current.due>previous.due&&current.due===Number(current.bids[0]?.at_ms)+5000
+}
+export function targetWarning(cap,amount,step,price){
+ if(!cap)return ''
+ if(amount>cap)return 'Above target by '+price(amount-cap)
+ if(amount===cap)return 'At target · '+price(cap)
+ return amount+step>=cap?'Near target · '+price(cap):''
+}
 export function spectator(request,price,note){
  $('observe').onclick=async()=>{
   $('observe').disabled=true
@@ -8,8 +25,9 @@ export function spectator(request,price,note){
    const b=await request('observe',{},'')
    $('access').hidden=true
    $('publicBoard').hidden=false
-   let due=0
+   let due=0,phase,status
    function display(x){
+    phase=x.phase;status=x.status
     due=Date.now()+Number(x.due)-Date.parse(x.now)
     const leader=x.teams.find(t=>t.id===x.leader)
     $('spectatorView').innerHTML='<small>Live scoreboard · '+x.status+' · '+escapeText(x.title)+'</small><div class="podium">'+
@@ -20,7 +38,11 @@ export function spectator(request,price,note){
       (x.scores?' · '+x.scores[t.id].total+'/100'+(x.scores[t.id].eligible?'':' · Incomplete'):'')+'</div>').join('')+'</div>'
     tick()
    }
-   function tick(){$('specClock').textContent=due>Date.now()?Math.ceil((due-Date.now())/1000)+'s':''}
+   function tick(){
+    const left=Math.max(0,Math.ceil((due-Date.now())/1000))
+    $('specClock').textContent=status!=='RUNNING'?status:phase!=='OPEN'?phase:
+     !left?'Closing':(left<=3?'Going twice · ':left<=6?'Going once · ':'')+left+'s'
+   }
    display(b)
    setInterval(tick,500)
    async function poll(){

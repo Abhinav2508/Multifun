@@ -91,6 +91,13 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
  keyLight.position.set(2.8,7.4,2)
  keyLight.target=presenter
  stage.add(keyLight)
+ // Narrow brass and light strips follow the actual lectern.
+ const podium=group(stage,2.85,.75,-1.95)
+ for(const x of [-1,1]){
+  mesh(podium,cube,gold,x, .66,1.03,.043,1.28,.04)
+  mesh(podium,cube,light('#ffd598'),x*.93,.66,1.03,.018,1.14,.04)
+ }
+ mesh(podium,cube,gold,0,.075,1.03,2.05,.08,.05)
  const gavel=group(stage,0,0,0)
  mesh(gavel,cyl,gold,0,.14,0,.045,.38,.045)
  mesh(gavel,cyl,'#794325',0,.35,0,.14,.28,.14).rotation.z=pi/2
@@ -105,15 +112,39 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
  const warm=light('#ffdb97'),violet=light('#b5a1ff')
  for(const m of stage.children){
   if(m.isMesh&&m.geometry.type==='CylinderGeometry'&&m.scale.y<.04){
-   const cap=material('#342949')
+   const cap=material('#342949',.29,.22)
    m.material=[m.material,cap,cap]
   }
  }
- const wall=material('#654965'),panel=material('#382343')
+ // Bake the sconces and ceiling coffers once. Additional lights would affect every desk shader.
+ const sconce=paint(128,384,c=>{
+  c.fillStyle='#352335';c.fillRect(0,0,128,384)
+  c.save();c.translate(64,170);c.scale(1,2.7)
+  const pool=c.createRadialGradient(0,0,1,0,0,66)
+  pool.addColorStop(0,'#ffd696');pool.addColorStop(.25,'#df85487d');pool.addColorStop(1,'#ff8d3700')
+  c.fillStyle=pool;c.fillRect(-64,-80,128,160);c.restore()
+  c.fillStyle='#ffdfa4';c.fillRect(60,146,8,48)
+  c.fillStyle='#a77a52';c.fillRect(54,165,20,11)
+ })
+ const litWall=light('#fff1df');litWall.map=sconce
+ const wall=material('#63465e'),panel=material('#382343')
+ const panels=paint(256,256,c=>{
+  c.fillStyle='#1b162c';c.fillRect(0,0,256,256)
+  c.fillStyle='#523f5f';c.fillRect(4,4,248,248)
+  c.fillStyle='#29223e';c.fillRect(10,10,236,236)
+  c.fillStyle='#453756';c.fillRect(16,16,224,224)
+  for(const x of [30,218]){
+   c.fillStyle='#c99f7760';c.fillRect(x-5,42,18,172)
+   c.fillStyle='#ffe5b6';c.fillRect(x,46,8,164)
+  }
+ })
+ panels.wrapS=panels.wrapT=T.RepeatWrapping
+ panels.repeat.set(9,9)
+ const ceilingFinish=light('#eee0ff');ceilingFinish.map=panels
  for(const side of [-1,1]){
   for(let i=0;i<15;i++){
    const z=-9+i*2.45
-   mesh(room,cube,i%2?wall:panel,side*18,5.3,z,.4,11,2.44)
+   mesh(room,cube,i%2?litWall:panel,side*18,5.3,z,.4,11,2.44)
    mesh(room,cube,i%3?gold:warm,side*17.74,5.2,z-1.2,.08,10,.06)
   }
   for(let i=0;i<7;i++){
@@ -132,7 +163,7 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
    mesh(ceilingRails,cube,violet,x,10.75,7,.09,.08,35)
   }
  }
- const ceiling=mesh(room,cube,panel,0,11,7,36,.36,36)
+ const ceiling=mesh(room,cube,ceilingFinish,0,11,7,36,.36,36)
  const rear=group(room,0,0,0)
  mesh(rear,cube,wall,0,5,25,36,11,.4)
  for(let i=-5;i<=5;i++){
@@ -145,7 +176,7 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
   parent.updateWorldMatrix(true,true)
   const inv=parent.matrixWorld.clone().invert()
   parent.traverse(m=>{
-   if(!m.isMesh||m.isSkinnedMesh||m.material.transparent||exclude.includes(m)||m.parent===ceilingRails)return
+   if(!m.isMesh||m.isSkinnedMesh||m.material.transparent||exclude.includes(m)||(parent!==ceilingRails&&m.parent===ceilingRails))return
    const id=m.geometry.uuid+m.material.uuid
    if(!groups.has(id))groups.set(id,[])
    groups.get(id).push(m)
@@ -164,6 +195,7 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
  }
  batch(rear)
  batch(room,[ceiling,...rear.children])
+ batch(ceilingRails)
  const gallery=[]
  for(const side of [-1,1])for(const i of [0,2,3,6,8]){
   const chair=group(room,side*16.65,0,-4+i*1.52)

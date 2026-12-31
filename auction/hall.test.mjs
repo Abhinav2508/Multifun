@@ -3,12 +3,13 @@ import {readFileSync} from 'node:fs'
 import * as Three from 'three'
 
 // Exercise real Three.js transforms without a GPU or a browser.
-let scene,camera,frame
+let scene,camera,frame,drawCount=0
 class TestRenderer {
  shadowMap={}
  setPixelRatio(){}
  setSize(){}
  render(world,view){
+  drawCount++
   scene=world;camera=view
   scene.updateMatrixWorld();camera.updateMatrixWorld()
  }
@@ -245,3 +246,60 @@ console.log('PASS real rigs, 2/4/6/10 teams, desk statuses, sale, remaining fund
  assert.deepEqual(pose(true,true),base)
 }
 console.log('PASS ten delegate models, thirty outfits and hair combinations, shared meshes and extra gesture reset')
+
+
+// Broadcast direction, opt-out and pacing on a controlled 60 Hz animation clock.
+{
+ const cinema={checked:true}
+ const get=document.getElementById
+ document.getElementById=id=>id==='cinematic'?cinema:get(id)
+ const canvas={clientWidth:960,clientHeight:480,addEventListener(){}}
+ const teams=seating(2).map((_,i)=>({id:String(i),number:i+1,color:'#7841b9',name:'Club '+i,purse:5000,online:true,squad:{slots:25}}))
+ const s={teams,me:'0',status:'RUNNING',settings:{budget:5000,step:50},player:{base:100,name:'Player'},progress:{pos:0,phase:'OPEN'},bids:[],now:20000}
+ const update=hall(canvas)
+ let now=performance.now()+4000
+ function drive(n){
+  for(let i=0;i<n;i++)frame(now+=1000/60)
+  return camera.position.clone()
+ }
+ update(s,20,String)
+ const wide=drive(90)
+ Object.assign(s.progress,{leader:'0',amount:100})
+ s.bids=[{bidder:'0',amount:100,at_ms:18000}]
+ update(s,15,String)
+ const bid=drive(100)
+ assert.ok(wide.distanceTo(bid)>1)
+ update(s,3,String)
+ const close=drive(100)
+ assert.ok(close.distanceTo(new Three.Vector3(2.1,3.05,-3.8+2.9))<.05)
+ Object.assign(s.progress,{leader:'1',amount:150})
+ s.bids.unshift({bidder:'1',amount:150,at_ms:s.now})
+ update(s,2,String)
+ const late=drive(100)
+ assert.ok(late.distanceTo(close)>1&&late.distanceTo(bid)>1)
+ s.progress.phase='SOLD'
+ update(s,4,String)
+ assert.ok(drive(100).distanceTo(late)>.4)
+ assert.ok(lines.includes('SOLD   /   Club 1'))
+ cinema.checked=false
+ update.focus('reset')
+ update(s,4,String)
+ assert.ok(drive(100).distanceTo(wide)<.05)
+ canvas.hidden=true
+ const before=drawCount
+ drive(10)
+ assert.equal(before,drawCount)
+ canvas.hidden=false
+ for(const [level,fps] of [['low',30],['medium',45],['high',60]]){
+  quality.value=level
+  const render=hall(canvas)
+  render(s,4,String)
+  const count=drawCount
+  for(let i=0;i<120;i++){
+   if(i%10===0)render.focus(i%20?'wide':'stage')
+   drive(1)
+  }
+  assert.ok(Math.abs(drawCount-count-fps*2)<=2,level+' '+(drawCount-count))
+ }
+ console.log('PASS broadcast, late bid priority, sold cut, camera opt-out, hidden canvas and 30/45/60 pacing')
+}

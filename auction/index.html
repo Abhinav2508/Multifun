@@ -24,20 +24,22 @@
 <p class="hint">Squads need 18–25 players, with at most 8 overseas. A Playing XI can include up to 4 overseas.</p><div class="grid"><label>Teams<input name="capacity" type="number" min="2" max="10" value="2" required></label>
 <label>Purse (₹ crore)<input name="budget" type="number" min="5" max="500" step=".01" required value="100"></label>
 <label>Seconds per lot<input name="seconds" type="number" min="5" max="180" value="60" required></label>
-<label>Increment (₹ lakh)<input name="step" type="number" min="1" max="500" value="50" required></label></div>
+<label>Bid increments<select name="increments"><option value="slabs" selected>IPL-style slabs</option><option value="fixed">Fixed increment</option></select></label>
+<label id="fixedStep" hidden>Increment (₹ lakh)<input name="step" type="number" min="1" max="500" value="50" required disabled></label></div>
+<p class="hint" id="slabGuide">Open at base price. Below ₹1 Cr add ₹5 L, from ₹1 Cr add ₹10 L, from ₹2 Cr add ₹20 L and from ₹5 Cr add ₹25 L. ₹1.25 Cr goes to ₹1.30 Cr first.</p>
 <label>Set order<select name="format"><option value="grouped">Marquee first, then capped and uncapped roles</option><option value="official">Catalogue order</option></select></label>
 <p class="hint">The marquee set features up to ten capped players with the highest reserve prices. Shortlist order breaks ties.</p>
 <label><input name="secondChance" type="checkbox"> Allow the host to start a second-chance round at the end</label>
 <label>Player pool<select id="pool"><option value="all">Full shortlist · 256</option><option value="custom">Select individual players</option></select></label>
 <div id="picker" hidden><input type="search" placeholder="Search player, country, role or set" id="find"><div id="list"></div><b id="total"></b></div>
 <label><input name="reset" type="checkbox" checked> Reset timer on accepted bids</label>
-<label><input name="extension" type="checkbox"> Give at least 5 seconds after bids when timer reset is off</label>
+<label><input name="extension" type="checkbox"> Last-second extension · restore 5 seconds only on late bids</label>
 <label><input name="strict" type="checkbox"> Enforce minimum squad fund reserve in full modes</label>
 <label><input name="spectators" type="checkbox"> Allow anyone with this room link to view the public scoreboard</label>
 <label><input name="succession" type="checkbox"> Transfer control to first connected human after 90s host absence in lobby or pause</label>
 <label><input name="autopause" type="checkbox" checked> Pause after host is away for 30s</label>
 <label><input name="mystery" type="checkbox"> Mystery reveal every fifth lot</label>
-<label><input name="market" type="checkbox"> Allow market crash events</label>
+<label><input name="market" type="checkbox"> Allow market crash events (fixed increments only)</label>
 <button>Create room →</button></form></section>
 </main>
 <section id="publicBoard" hidden><a href="/auction">Exit scoreboard</a><div id="spectatorView"></div></section>
@@ -77,6 +79,7 @@
 <section id="preferences" hidden aria-label="Room settings">
 <div class="row"><strong>Room settings</strong><button class="alt" id="closePreferences">Close</button></div>
 
+<button class="alt" id="shareBoard" hidden>Copy spectator link</button>
 <details id="editLogo"><summary>Team logo</summary><form id="logoForm"><div id="studio"></div><button>Save logo</button></form><p id="logoHint" class="hint">Edit in the lobby or while paused.</p></details>
 <div class="row soundBar" role="group" aria-label="Auction audio">
 <button class="alt" id="music" aria-pressed="true">Music: On</button>
@@ -85,8 +88,10 @@
 </div>
 
 <label>English auctioneer<select id="voiceChoice"><option value="">Device default</option></select></label>
+<div class="row"><label>Delivery<select id="delivery"><option value="classic">Classic</option><option value="calm">Calm</option><option value="fast">Energetic</option></select></label><button class="alt" id="sampleVoice">Preview voice</button></div>
+<label><input id="cinematic" type="checkbox" checked> Automatic camera cuts and cinematic overlays</label>
 <label><input id="adaptive" type="checkbox" checked> Adaptive graphics · lower quality when frames slow down</label>
-<label>Preferred graphics<select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High with shadows</option></select></label><small id="qualityStatus" role="status"></small>
+<label>Preferred graphics<select id="quality"><option value="low">Economy (Low)</option><option value="medium" selected>Balanced (Medium)</option><option value="high">High · shadows and gestures</option></select></label><small id="qualityStatus" role="status"></small>
 <label><input type="checkbox" id="safePass"> Hold PASS for 550 ms (keyboard: press twice)</label>
 <label><input type="checkbox" id="shortcuts"> Enable keyboard shortcuts</label>
 <p class="hint">B bid &middot; P pass &middot; C chat &middot; W watchlist &middot; T my team &middot; D directory &middot; M mute / restore &middot; F full screen &middot; Esc close</p>
@@ -121,9 +126,10 @@
 <button data-view="out" aria-label="Zoom out">−</button><button data-view="in" aria-label="Zoom in">+</button><button data-view="reset">Reset camera</button></div>
 <canvas hidden id="hall" tabindex="0" aria-label="Auction hall. Drag or use arrow keys to orbit. Select a desk to inspect the squad."></canvas>
 <button class="alt" id="hideIntel" aria-expanded="true">Hide card</button>
+<div id="cheers" aria-hidden="true"></div>
 <div id="arrivals" hidden></div>
 <button id="nextStrip" class="alt" data-page="queue"></button>
-<div class="stageFoot"><div id="call" role="status"></div><div id="warning" role="status"></div></div>
+<div class="stageFoot"><div id="call" role="status"></div><div id="warning" role="status" aria-atomic="true"></div></div>
 </section>
 <aside id="intel">
 <section id="profile"></section>
