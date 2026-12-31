@@ -1,8 +1,10 @@
+import {ability, bestXI, outlook} from './rules.mjs'
+import {form as seasons,position} from './form.mjs'
 import {portrait,career} from './profiles.mjs'
 import {directory,matches,stats,flags,origin,roles,suggestion} from './directory.mjs'
 import {crest,card,roomPlayers} from './desk.js'
 const $=id=>document.getElementById(id)
-const pages={hall:'Auction hall',queue:'Upcoming players',directory:'Player directory',mine:'My team',all:'All teams',sets:'Auction sets',watch:'Watchlist',results:'Results'}
+const pages={hall:'Auction hall',queue:'Upcoming players',directory:'Player directory',mine:'My team',all:'All teams',sets:'Auction sets',watch:'Strategy room',results:'Results'}
 const targetKeys=[...roles,'FA','SP']
 const names={FA:'Fast bowlers',SP:'Spinners',BATTER:'Batters',BOWLER:'Bowlers',WICKETKEEPER:'Wicketkeepers','ALL-ROUNDER':'All-rounders'}
 const btn=(key,text)=>'<button class="alt" data-page="'+key+'">'+text+'</button>'
@@ -66,10 +68,45 @@ export function scout(price,act,note){
    return '<button class="pick" data-page="set:'+i+'">'+'<small>Set '+(i+1)+' · '+phase+'</small><strong>'+set.label+'</strong><progress max="'+set.size+'" value="'+done+'"></progress>'+sold+' sold · '+unsold+' unsold · '+(set.size-done)+' remaining</button>'
   }).join(''))
  }
+ const encode=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ let alertKey=''
+ function scouting(row){
+  const p=row.p,item=s.plan.scouting?.[p.id]||{}
+  return `<form class="planBox" id="scouting" data-id="${p.id}">
+   <h3>Private scouting plan</h3><div class="planFields">
+   <label>Priority<select name="priority">${['Must buy','Preferred','Backup'].map(k=>'<option '+(k===(item.priority||'Preferred')?'selected':'')+'>'+k+'</option>').join('')}</select></label>
+   <label>Bid ceiling (₹ Cr)<input name="max" type="number" min="0" max="500" step=".01" value="${item.max?item.max/100:''}" placeholder="No ceiling"></label>
+   <label>Alternative<select name="backup"><option value="">None</option>${data.rows.filter(x=>x.pos!=null&&x.p!==p).map(x=>'<option value="'+x.p.id+'" '+(item.backup===x.p.id?'selected':'')+'>'+x.p.name+'</option>').join('')}</select></label></div>
+   <label>Scouting notes<textarea name="notes" maxlength="220">${encode(item.notes||'')}</textarea></label><button>Save & watch</button></form>`
+ }
+ function plans(){
+  const list=data.rows.filter(r=>s.watchlist.includes(r.p.id))
+  const plan=r=>s.plan.scouting?.[r.p.id]||{}
+  const active=list.filter(r=>['Upcoming','Current'].includes(r.state))
+  const planned=active.reduce((sum,r)=>sum+(plan(r).priority==='Backup'?0:plan(r).max||0),0)
+  const purse=team(s.me).purse
+  return '<div class="planBox">Private watchlist · '+list.length+' targets<div class="clubCash"><span>Purse<b>'+price(purse)+'</b></span><span>Planned<b>'+price(planned)+'</b></span><span>Unallocated<b>'+price(purse-planned)+'</b></span></div>Active ceilings only, excluding backups. Limits are advisory.</div>'+
+   (list.length?grid(list.sort((a,b)=>a.pos-b.pos).map(r=>{
+    const v=plan(r)
+    return '<div class="watchCard">'+tile(r)+'<p>'+(v.priority||'Watching')+(v.max?' · '+price(v.max):'')+(v.backup?' · Backup '+(data.byId.get(v.backup)?.p.name||'—'):'')+'</p><p>'+encode(v.notes||'')+'</p>'+bookmark(r.p)+'</div>'
+   }).join('')):empty('Open a player profile to set a target price or add a watch.'))
+ }
+ function formCard(p){
+  const rows=Object.entries(seasons[p.id]||{}).reverse()
+  const slot=position[p.id]
+  const history=rows.map(([,x])=>x)
+  const dual=history.reduce((n,x)=>n+(x.bowled||0),0)>=60&&history.reduce((n,x)=>n+(x.balls||0),0)>=60
+  const rate=(n,d,f=1)=>d?((n||0)*f/d).toFixed(1):'—'
+  return '<div class="planBox"><h3>Game estimate · '+price(ability(p).value)+'</h3>Model value only. Missing performance data uses a neutral baseline.'+
+   (slot?'<p>Average batting position · '+slot+' (2024–26, minimum 3 innings)</p>':'')+
+   (dual?'<p>Dual contribution · 60+ balls faced and bowled in the last three IPL seasons.</p>':'')+
+   (rows.length?'<div class="formTable"><table><caption>IPL · Cricsheet · overs 1–6 and 16–20</caption><thead><tr><th>Year</th><th>Mat</th><th>Runs</th><th>Wkts</th><th>Powerplay SR</th><th>Death SR</th><th>Powerplay econ.</th><th>Death econ.</th></tr></thead><tbody>'+
+    rows.map(([year,s])=>'<tr>'+[year,s.matches,s.runs??'—',s.wickets??'—',rate(s.ppRuns,s.ppFaced,100),rate(s.deathRuns,s.deathFaced,100),rate(s.ppCost,s.ppBalls,6),rate(s.deathCost,s.deathBalls,6)].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'')+'</div>'
+ }
  function profile(id){
   const row=data.byId.get(id)
   return btn(previous||'directory','← Back')+card(row.p,price)+'<p>'+country(row.p)+' · '+row.state+' · '+row.label+'</p>'+
-   (row.pos!=null?bookmark(row.p):'')+career(row.p)
+   (row.pos!=null?bookmark(row.p)+(s.status==='COMPLETED'?'':scouting(row)):'')+career(row.p)+(s.settings.version?formCard(row.p):'')
  }
  const roleName={BATTER:'Batter',BOWLER:'Bowler','ALL-ROUNDER':'All-rounder',WICKETKEEPER:'Keeper'}
  function role(p){
@@ -115,11 +152,14 @@ export function scout(price,act,note){
  function help(){
   const step=price(s.progress.step||s.settings.step)
   return '<div class="guide">'+[
+   ['Strategy room','Open a profile to save a private price ceiling, note and alternative. Watched players prompt you two lots ahead.'],
+   ['Qualification','Minimum '+(s.settings.minimum||18)+' players. '+(s.settings.version?'Save a Playing XI under My team before the final lot, or the game selects one.':'Classic scoring applies.')],
+   ['Budget estimate','Maximum estimate assumes you can buy the cheapest remaining eligible players at base price. '+(s.settings.strict?'The server enforces this reserve.':'The estimate is advisory.')],
    ['↑ Bid','The first bid is the base price. Each new bid adds '+step+' on this lot. The button shows your next offer. A leading bid is binding.'],
    ['↷ Pass','Pass skips this player only. You cannot rejoin this lot. The leading bidder cannot pass.'],
-   ['◷ Countdown','Bidding ends at zero or when no challenger remains. '+(s.settings.reset?'A valid bid resets the clock.':'Bids do not reset this clock.')],
+   ['◷ Countdown','Bidding ends at zero or when no challenger remains. '+(s.settings.reset?'A valid bid resets the clock.':s.settings.extension?'Bids leave at least five seconds.':'Bids do not reset this clock.')],
    ['₹ Purse','A winning bid is deducted when the player is sold. Open your funds to check spending and inspect other teams.'],
-   ['▤ Squad',s.settings.ipl?'Aim for 18–25 players, up to 8 overseas. Your optional XI can include up to 4 overseas.':'This saved room uses legacy squad rules.'],
+   ['▤ Squad',s.settings.ipl?'Aim for '+(s.settings.minimum||18)+'–25 players, up to 8 overseas. Your optional XI can include up to 4 overseas.':'This saved room uses legacy squad rules.'],
    ['‹ › Pools','Open the category beside the player card. Use the arrows to browse sets without changing the auction order.'],
    ['◎ Hall','Select a desk to inspect it. Camera changes only your view. Drag to orbit and select Follow bidder to return.'],
    ['☰ Menu','Find watchlists, reports and host controls here. Settings has audio, graphics, shortcuts and your private recovery key.']
@@ -135,7 +175,7 @@ export function scout(price,act,note){
    player:()=>profile(id),directory:listing,sets,
    set:()=>btn('sets','← All sets')+grid(data.lots.slice(set.start,set.start+set.size).map(l=>tile(l)).join('')),
    mine:()=>explore(team(s.me)),team:()=>explore(team(id)),all:compare,
-   watch:()=>grid(data.rows.filter(r=>s.watchlist.includes(r.p.id)).map(r=>'<div class="watchCard">'+tile(r)+bookmark(r.p)+'</div>').join(''))+(s.watchlist.length?'':empty('Open a player profile and choose Watch to save a target.')),
+   watch:plans,
    results:()=>['Sold','Unsold'].map(state=>{
     const rows=data.rows.filter(r=>r.state===state)
     return '<h3>'+state+' · '+rows.length+'</h3>'+grid(rows.map(r=>tile(r)).join(''))
@@ -143,7 +183,21 @@ export function scout(price,act,note){
   }
   const scroll=body.querySelector('.tableWrap')
   const offset=scroll&&[scroll.scrollLeft,scroll.scrollTop]
+  const keep=$('scouting')
+  if(keep&&keep.dataset.id===id&&keep.contains(document.activeElement)&&s.status!=='COMPLETED')return
+  const editingXI=$('xi')?.closest('details')?.open
+  const scrollY=$('scoutContent').scrollTop
   body.innerHTML=contents[key]()
+  if(editingXI&&$('xi')){
+   $('xi').closest('details').open=true
+   $('scoutContent').scrollTop=scrollY
+  }
+  if($('xi')&&s.settings.version&&s.status==='COMPLETED'){
+   $('suggest').hidden=true
+   $('xi').replaceWith('Final scoring locked · '+(s.plan.xi?'Your saved XI':'Automatic lineup used'))
+   for(const b of body.querySelectorAll('[data-move]'))b.hidden=true
+   for(const b of body.querySelectorAll('[data-order]'))b.draggable=false
+  }
   if(offset)body.querySelector('.tableWrap')?.scrollTo(...offset)
  }
  function open(key){
@@ -182,15 +236,23 @@ export function scout(price,act,note){
   if(!library)return
   data=directory(library,s)
   if(page==='directory'&&!$('directoryForm'))filterForm()
+  const soon=data.lots[s.progress.pos+2]?.p
+  if(s.status==='RUNNING'&&soon&&s.watchlist.includes(soon.id)&&alertKey!==s.progress.pos+soon.id){
+   alertKey=s.progress.pos+soon.id
+   note('Watchlist · '+soon.name+' in two lots')
+  }
   preview();draw()
+  const next=data.lots[s.progress.pos+1]
+  if(next?.p&&$('nextStrip').textContent.endsWith('Next Mystery'))$('nextStrip').textContent=$('nextStrip').textContent.replace(/Mystery$/,next.p.name)
  }
  async function update(state){
   const old=s
   s=state
   if(old&&old.history.length<s.history.length){
    const h=s.history.at(-1)
-   if(h.team)note(h.profile.name+' sold to '+team(h.team).name+' · '+price(h.amount))
+   if(h.team&&h.pos>=(s.settings.retained||0))note(h.profile.name+' sold to '+team(h.team).name+' · '+price(h.amount))
   }
+  if(s.status==='COMPLETED'&&s.settings.version)draft=null
   if(draft&&JSON.stringify(draft)===JSON.stringify(s.plan.xi))draft=null
   if(targetDraft&&targetKeys.every(k=>targetDraft[k]===s.plan.targets?.[k])){targetDraft=null;editing=false}
   const sig=[s.status,s.progress.pos,s.progress.phase,s.history.length,s.queue.length,s.teams.length,s.teams.map(t=>t.logo).join(),s.watchlist.join(),JSON.stringify(s.plan)].join('/')
@@ -212,7 +274,8 @@ export function scout(price,act,note){
  }
  function metrics(t){
   const a=t.squad,r=a.roles
-  const tags=[a.needed?'Need '+a.needed+' players':a.valid?'Valid squad':'Outside IPL limits']
+  const minimum=s.settings.minimum||18
+  const tags=[s.settings.version?(a.total>=minimum?'Qualified':'Need '+(minimum-a.total)+' players'):a.needed?'Need '+a.needed+' players':a.valid?'Valid squad':'Outside IPL limits']
   if(!a.slots)tags.push('Full squad')
   if(!a.foreignSlots)tags.push('Overseas limit')
   if(!r.WICKETKEEPER)tags.push('No keeper')
@@ -221,10 +284,10 @@ export function scout(price,act,note){
   return `<span class="clubLine">${crest(t)}<span><small>Bidder #${t.number}${t.id===s.me?' · You':''}</small><strong>${t.name}</strong></span></span>
    <span class="clubCash">${values.map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join('')}</span>
    <span class="pickTop"><strong>${a.total}/25 players</strong><span>${a.slots} slots left</span></span>
-   <progress aria-label="Progress to minimum squad" max="18" value="${Math.min(a.total,18)}"></progress>
+   <progress aria-label="Progress to minimum squad" max="${minimum}" value="${Math.min(a.total,minimum)}"></progress>
    <span>${a.indian} Indian · ${a.foreign}/8 overseas · ${a.foreignSlots} OS left</span>
    <span class="roleStrip">${targetKeys.map(k=>'<span>'+names[k]+' <b>'+(r[k]||0)+'</b></span>').join('')}</span>
-   <span class="advice">${Math.min(100,Math.floor(a.total/18*100))}% of minimum · ${tags.join(' · ')}${s.settings.ipl?'':' · Legacy rules'}</span>`
+   <span class="advice">${Math.min(100,Math.floor(a.total/minimum*100))}% of minimum · ${tags.join(' · ')}${s.settings.ipl?'':' · Legacy rules'}</span>`
  }
  function compare(){
   return '<div class="clubGrid">'+s.teams.map(t=>'<button class="pick clubCard" data-page="team:'+t.id+'">'+metrics(t)+'</button>').join('')+'</div><p>Role targets are advisory. Select a team to inspect purchases.</p>'
@@ -243,17 +306,52 @@ export function scout(price,act,note){
   const goals=targetDraft||s.plan.targets||{BATTER:4,BOWLER:4,WICKETKEEPER:1,'ALL-ROUNDER':2,FA:1,SP:1}
   const missing=targetKeys.map(k=>[k,goals[k]-(t.squad.roles[k]||0)]).filter(([,n])=>n>0)
   const players=purchases.map(h=>h.profile)
-  const xi=draft||s.plan.xi||{ids:[]}
-  const choices=(key,list)=>'<label>'+key+'<select name="'+key+'" required><option value="">Choose</option>'+list.map(p=>'<option value="'+p.id+'" '+(xi[key]===p.id?'selected':'')+'>'+p.name+'</option>').join('')+'</select></label>'
+  const xi=draft||s.plan.xi||{ids:s.status==='COMPLETED'&&s.settings.version?bestXI(players).map(p=>p.id):[]}
+  const choices=(key,list)=>'<label>'+key+'<select name="'+key+'" '+(['vice','impact'].includes(key)?'':'required')+'><option value="">Choose</option>'+list.map(p=>'<option value="'+p.id+'" '+(xi[key]===p.id?'selected':'')+'>'+p.name+'</option>').join('')+'</select></label>'
   return '<div class="planBox"><small>My targets</small><br>'+(missing.map(([k,n])=>names[k]+' +'+n).join(' · ')||'Targets met')+
    '<details '+(editing?'open':'')+'><summary>Edit advisory targets</summary><form id="targets">'+targetKeys.map(k=>'<label>'+names[k]+'<input required type="number" min="0" max="25" name="'+k+'" value="'+goals[k]+'"></label>').join('')+'<button>Save targets</button></form></details>'+
-   '</div><details class="planBox" '+(draft?'open':'')+'><summary>Playing XI · private</summary><p>Choose 11 starters with up to four overseas. Suggestions rank by recorded appearances and include a keeper.</p>'+
-   '<button id="suggest" class="alt">Suggest XI</button><form id="xi">'+players.map(p=>'<label><input type="checkbox" name="ids" value="'+p.id+'" '+(xi.ids.includes(p.id)?'checked':'')+'> '+p.name+' · '+origin(p)+'</label>').join('')+
-   choices('captain',players)+choices('keeper',players.filter(p=>p.role==='WICKETKEEPER'))+'<button>Save XI</button></form></details>'
+   '</div><details class="planBox" '+(draft?'open':'')+'><summary>Playing XI · private</summary><p>Choose 11 starters with up to four overseas. Choose a keeper. Drag starters or use arrows to set batting order. Vice and impact are optional.</p>'+
+   lineup(xi,players)+'<button id="suggest" class="alt">Suggest XI</button><form id="xi"><div class="benchGrid">'+players.map(p=>'<label><input type="checkbox" name="ids" value="'+p.id+'" '+(xi.ids.includes(p.id)?'checked':'')+'> '+p.name+' · '+origin(p)+'</label>').join('')+
+   '</div><div class="planFields">'+choices('captain',players)+choices('keeper',players.filter(p=>p.role==='WICKETKEEPER'))+choices('vice',players)+choices('impact',players)+'</div><button>Save XI</button></form></details>'
+ }
+ function lineup(xi,players){
+  const list=xi.ids.map(id=>players.find(p=>p.id===id)).filter(Boolean)
+  return '<div id="formation"><b>'+list.length+'/11 starters · '+list.filter(p=>p.country!=='India').length+'/4 overseas · '+(players.length-list.length)+' on bench</b><div class="pitch">'+list.map((p,i)=>
+   '<div draggable="true" data-order="'+i+'"><small>'+ (i+1)+' · '+roleName[p.role]+(xi.captain===p.id?' · C':'')+(xi.vice===p.id?' · VC':'')+'</small>'+portrait(p,true,true)+'<strong>'+p.name+'</strong>'+
+   '<button type="button" aria-label="Move up" data-move="-1">↑</button><button type="button" aria-label="Move down" data-move="1">↓</button></div>').join('')+'</div></div>'
+ }
+ function reorder(i,j){
+  if((s.status==='COMPLETED'&&s.settings.version)||(!draft&&!s.plan.xi))return
+  draft=structuredClone(draft||s.plan.xi)
+  if(j<0||j>=draft.ids.length)return
+  draft.ids.splice(j,0,...draft.ids.splice(i,1))
+  $('formation').outerHTML=lineup(draft,teamPlayers())
+ }
+ const teamPlayers=()=>owned(team(s.me)).map(h=>h.profile)
+ let dragIndex
+ body.ondragstart=e=>{dragIndex=e.target.closest('[data-order]')?.dataset.order}
+ body.ondragover=e=>{if(e.target.closest('[data-order]'))e.preventDefault()}
+ body.ondrop=e=>{
+  const dest=e.target.closest('[data-order]')
+  if(dest&&dragIndex!=null){e.preventDefault();reorder(+dragIndex,+dest.dataset.order)}
+  dragIndex=null
+ }
+ function readXI(fields){
+  const selected=fields.getAll('ids')
+  const ids=[...new Set([...(draft||s.plan.xi||{ids:[]}).ids.filter(id=>selected.includes(id)),...selected])]
+  const xi={ids,captain:fields.get('captain'),keeper:fields.get('keeper')}
+  for(const key of ['vice','impact'])if(fields.get(key))xi[key]=fields.get(key)
+  return xi
  }
  body.onclick=e=>{
+  if(e.target.dataset.move){
+   const i=Number(e.target.closest('[data-order]').dataset.order)
+   return reorder(i,i+Number(e.target.dataset.move))
+  }
   if(e.target.id!=='suggest')return
-  const choice=suggestion(owned(team(s.me)).map(h=>h.profile))
+  const starters=bestXI(teamPlayers())
+  const keeper=starters.find(p=>p.role==='WICKETKEEPER')
+  const choice=s.settings.version?(starters.length===11&&keeper?{ids:starters.map(p=>p.id),keeper:keeper.id,captain:starters[0].id}:null):suggestion(teamPlayers())
   if(!choice)return note('Need 11 eligible players including a keeper and at least seven Indians.')
   draft=choice;draw()
  }
@@ -261,7 +359,10 @@ export function scout(price,act,note){
   const form=e.target.form
   if(!form)return
   const fields=new FormData(form)
-  if(form.id==='xi')draft={ids:fields.getAll('ids'),captain:fields.get('captain'),keeper:fields.get('keeper')}
+  if(form.id==='xi'){
+   draft=readXI(fields)
+   $('formation').outerHTML=lineup(draft,teamPlayers())
+  }
   else if(form.id==='targets'){
    targetDraft=Object.fromEntries([...fields].map(([k,n])=>[k,+n]))
    editing=true
@@ -270,10 +371,21 @@ export function scout(price,act,note){
  body.onsubmit=e=>{
   e.preventDefault()
   const form=new FormData(e.target)
+  if(e.target.id==='scouting'){
+   const v=Object.fromEntries(form)
+   act('scout',{...v,player:e.target.dataset.id,max:Math.round(v.max*100)})
+   return
+  }
   if(e.target.id==='xi'){
-   draft={ids:form.getAll('ids'),captain:form.get('captain'),keeper:form.get('keeper')}
+   draft=readXI(form)
    act('xi',draft)
   }else act('targets',Object.fromEntries([...form].map(([k,n])=>[k,+n])))
  }
- return {open,update}
+ function advice(t){
+  if(!data||!s.player||!s.settings.version)return
+  const pool=data.lots.slice(s.progress.pos+1).map(x=>x.p)
+  if(pool.some(p=>!p))return
+  return outlook(t,s.player,pool,s.settings.minimum)
+ }
+ return {open,update,advice,lookup:id=>data?.byId.get(id)?.p}
 }

@@ -6,14 +6,15 @@ export function record(p){
  return r&&r.name===p.name&&r.country===p.country?r:null
 }
 export function photoURL(p){
- return record(p)?.photo?'/auction/portraits/'+p.id+'.webp':''
+ const photo=record(p)?.photo
+ return photo?'/auction/portraits/'+p.id+(photo.format==='jpg'?'.jpg':'.webp'):''
 }
 export function portrait(p,large=false,lazy=!large){
  const src=photoURL(p)
  const initials=p.name.trim().split(/ +/).slice(0,2).map(w=>w[0]).join('')
  if(!src&&!large)return ''
  const image=src?'<img alt="" decoding="async" loading="'+(lazy?'lazy':'eager')+'" src="'+src+'">':''
- return '<span aria-hidden="true" class="'+(large?'avatar':'faceMini')+(src?' photographed':'')+'">'+initials+image+'</span>'
+ return '<span aria-hidden="true" class="'+(large?'avatar':'faceMini')+(src?' photographed':' jersey')+'">'+initials+image+'</span>'
 }
 
 const ratio=(n,d)=>d?(n/d).toFixed(2):'—'
@@ -23,7 +24,7 @@ function credit(photo){
  if(!photo)return ''
  const source='https://commons.wikimedia.org/wiki/'+encodeURIComponent(photo.file.replaceAll(' ','_'))
  return '<p class="dataCredit">Photo · '+link(source,photo.credit||photo.author)+' · '+
-  link(photo.url,photo.license)+' · Wikimedia Commons · Cropped or resized for display as WebP.</p>'
+  link(photo.url,photo.license)+' · Wikimedia Commons · Resized for display.</p>'
 }
 export function career(p){
  const r=record(p),s=r?.stats??r?.t20i

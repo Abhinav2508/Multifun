@@ -12,7 +12,8 @@ module.exports=async ({q,r,g,me,teams,ms,cfg},from)=>{
  const order=await q('SELECT player,pos FROM aa_lots WHERE room=$1 ORDER BY pos',r.id)
  const queue=order.map(({player,pos})=>cfg.mystery&&pos%5===4&&
   (pos>g.pos||pos===g.pos&&(!g.phase||g.phase==='MYSTERY'))?null:player)
- const publicTeams=teams.map(({id,name,number,color,purse,squad,ready,seen})=>({id,name,number,color,logo:cfg.logos?.[id]||'',purse,budget:cfg.startingBudgets?.[id]??cfg.budget,squad,ready,bidCount:counts.find(x=>x.bidder===id)?.total||0,online:ms-seen<30000}))
+ const caps=cfg.strict&&g.phase==='OPEN'?await require('./engine').limits(q,r,g,cfg,teams,lot.profile):{}
+ const publicTeams=teams.map(({id,name,number,color,purse,squad,ready,seen})=>({id,name,number,color,limit:caps[id],logo:cfg.logos?.[id]||'',purse,budget:cfg.startingBudgets?.[id]??cfg.budget,squad,ready,bidCount:counts.find(x=>x.bidder===id)?.total||0,online:ms-seen<30000}))
  // Never forward an applicant's credential hash or share the invite with other teams.
  const {invite,logos,...settings}=cfg
  const invitation=invite&&me.id===r.host?{id:invite.id,purse:invite.purse,

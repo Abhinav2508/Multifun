@@ -32,6 +32,15 @@ function validate(players,v,guard){
  guard(xi.filter(overseas).length<=limits.xi,'At most four overseas starters')
  guard(v.ids.includes(v.captain),'Choose a starting captain')
  guard(xi.some(p=>p.id===v.keeper&&p.role==='WICKETKEEPER'),'Choose a starting wicketkeeper')
- return {ids:v.ids,captain:v.captain,keeper:v.keeper}
+ const xiPlan={ids:v.ids,captain:v.captain,keeper:v.keeper}
+ if(v.vice){
+  guard(v.ids.includes(v.vice)&&v.vice!==v.captain,'Choose a different starting vice-captain')
+  xiPlan.vice=v.vice
+ }
+ if(v.impact){
+  guard(players.some(p=>p.id===v.impact)&&!v.ids.includes(v.impact),'Choose a bench impact player')
+  xiPlan.impact=v.impact
+ }
+ return xiPlan
 }
 module.exports={summary,blocked,load,validate,limits}

@@ -24,6 +24,7 @@ export function status(t,s,next){
  if(g.phase!=='OPEN'||s.status==='COMPLETED')return 'Waiting'
  if(s.settings.ipl&&!t.squad.slots)return 'Squad full'
  if(s.settings.ipl&&s.player?.country!=='India'&&!t.squad.foreignSlots)return 'Overseas limit'
+ if(t.limit!=null&&next>t.limit)return 'Squad reserve'
  return t.purse<next?'Low purse':'Eligible'
 }
 function summary(set,s){

@@ -2,9 +2,21 @@ const fs=require('node:fs')
 const path=require('node:path')
 const db=process.env.DATABASE_URL?require('./store')(process.env.DATABASE_URL):null
 const streams=new Map(),rates=new Map()
-const clients=['profiles.mjs','records.mjs','index.html','arena.css','ui.js','audio.mjs','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
-const venueFiles=['analyst.gz', 'analyst.webp', 'braid01.webp', 'expert.gz', 'expert.webp', 'eyebrow002.webp', 'eyebrow005.webp', 'female_casualsuit01.webp', 'low-poly.webp', 'male_casualsuit01.webp', 'male_elegantsuit01.webp', 'owner.gz', 'owner.webp', 'shoes04.webp', 'short01.webp', 'short04.webp', 'delegate.js', 'venue.js', 'rounded.js']
-const actions=['logo','inviteSeat','requestSeat','seatStatus','approveSeat','cancelSeat','create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
+const clients=['social.mjs','capture.mjs','awards.mjs','rules.mjs','form.mjs','profiles.mjs','records.mjs','index.html','arena.css','ui.js','audio.mjs','hall.js','desk.js','scout.js','directory.mjs','chat.js','players.json','three.module.js','three.core.js']
+const venueFiles=[
+ 'advisor-styles.gz','advisor.gz','advisor.webp','afro01.webp','analyst-styles.gz',
+ 'analyst.gz','analyst.webp','bob02.webp','braid01.webp','coach-styles.gz',
+ 'coach.gz','coach.webp','delegate.js','director-styles.gz','director.gz',
+ 'director.webp','expert-styles.gz','expert.gz','expert.webp','eyebrow002.webp',
+ 'eyebrow005.webp','female_casualsuit01.webp','female_casualsuit02.webp','female_elegantsuit01.webp','low-poly.webp',
+ 'male_casualsuit01.webp','male_casualsuit02.webp','male_casualsuit03.webp','male_casualsuit04.webp','male_casualsuit05.webp',
+ 'male_casualsuit06.webp','male_elegantsuit01.webp','manager-styles.gz','manager.gz','manager.webp',
+ 'owner-styles.gz','owner.gz','owner.webp','partner-styles.gz','partner.gz',
+ 'partner.webp','ponytail01.webp','scout-styles.gz','scout.gz','scout.webp',
+ 'selector-styles.gz','selector.gz','selector.webp','shoes04.webp','short01.webp',
+ 'short02.webp','short03.webp','short04.webp','venue.js','rounded.js'
+]
+const actions=['addBot','listen','talk','observe','scout','logo','inviteSeat','requestSeat','seatStatus','approveSeat','cancelSeat','create','join','ready','state','watch','start','bid','pass','xi','targets','replay','bookmark','chat','pause','resume','end','cancel','market','transfer']
 function limited(key,max,ms){
  const now=Date.now()
  let b=rates.get(key)
@@ -22,7 +34,7 @@ async function tick(){
  ticking=true
  try{
   const {rows}=await db.pool.query(`SELECT code FROM aa_rooms r JOIN aa_members m ON m.room=r.id AND m.id=r.host
-   WHERE status='RUNNING' AND least(due,case when (settings->>'autopause')::boolean then seen+30000 else due end)
+   WHERE status='RUNNING' AND least(due,(progress->>'botAt')::bigint,case when (settings->>'autopause')::boolean then seen+30000 else due end)
     <=extract(epoch from clock_timestamp())*1000`)
   for(const {code} of rows)notify(code,await db.run(code,null,'tick'))
  }catch(e){console.error('Auction scheduler',e.code)}
@@ -36,12 +48,12 @@ module.exports=async function handle(req,res){
   const url=req.url.split('?')[0]
   if(req.method==='GET'){
    const name=/^\/auction(?:\/[A-F0-9]{18})?\/?$/i.test(url)?'index.html':url.slice('/auction/'.length)
-   if(/^portraits\/ipl27-[1-9][0-9]{0,2}\.webp$/.test(name)){
+   if(/^portraits\/ipl27-[1-9][0-9]{0,2}\.(webp|jpg)$/.test(name)){
     const image=await fs.promises.readFile(path.join(__dirname,name)).catch(e=>{
      if(e.code!=='ENOENT')throw e
     })
     if(!image)return send(404,{error:'Unknown portrait'})
-    res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'})
+    res.writeHead(200,{'Content-Type':name.endsWith('.jpg')?'image/jpeg':'image/webp','Cache-Control':'public, max-age=86400'})
     return res.end(image)
    }
    if(name.startsWith('prototype/')&&venueFiles.includes(name.slice(10))){
@@ -75,6 +87,11 @@ module.exports=async function handle(req,res){
   if(limited(ip,300,1000)||(['create','requestSeat'].includes(action)&&limited(ip+'create',30,60000))||
    (action==='chat'&&limited('chat:'+token,5,5000))||
    (['bid','pass','bookmark'].includes(action)&&limited(token,6,1000)))return send(429,{error:'Slow down and retry'})
+  if(action==='observe')return await require('./social').observe(db,code,send)
+  if(['listen','talk'].includes(action)){
+   if(limited('voice:'+token,10,1000))return send(429,{error:'Voice rate limit'})
+   return await require('./social').voice(db,code,token,action,value,res,send)
+  }
   const result=await db.run(code,token,action==='watch'?'state':action,value)
   notify(code,result)
   if(action!=='watch')return send(200,result)

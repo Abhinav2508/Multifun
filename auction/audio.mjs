@@ -59,6 +59,7 @@ function score(ctx){
 
 export function auctionAudio(note){
  const music=document.getElementById('music'),voice=document.getElementById('voice')
+ const choice=document.getElementById('voiceChoice')
  const level=document.getElementById('musicLevel'),speech=window.speechSynthesis
  const storageKey='auctionAudio.v1'
  let prefs
@@ -95,7 +96,7 @@ export function auctionAudio(note){
   const line=new SpeechSynthesisUtterance(text)
   line.lang='en-IN'
   const voices=speech.getVoices().filter(v=>v.lang.startsWith('en'))
-  const preferred=voices.find(v=>v.lang==='en-IN')||voices[0]
+  const preferred=voices.find(v=>v.voiceURI===choice?.value)||voices.find(v=>v.lang==='en-IN')||voices[0]
   if(preferred)line.voice=preferred
   line.rate=1.08
   line.onend=line.onerror=e=>{

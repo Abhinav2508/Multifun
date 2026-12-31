@@ -27,14 +27,15 @@ for(const p of players){
  if(r?.photo){
   photos++
   const img=read(photoURL(p).slice('/auction/'.length))
-  assert.equal(img.toString('ascii',8,12),'WEBP')
+  if(p.id==='ipl27-49')assert.equal(img.readUInt16BE(0),0xffd8)
+  else assert.equal(img.toString('ascii',8,12),'WEBP')
   assert.ok(r.photo.author&&r.photo.file&&r.photo.license)
   assert.match(r.photo.url,/^https:\/\//)
   assert.match(portrait(p),/loading="lazy"/)
  }else assert.equal(photoURL(p),'')
 }
 assert.equal(ids.size,208)
-assert.equal(photos,92)
+assert.equal(photos,93)
 assert.equal(international,9)
 for(const i of [50,65,109,132,134,146,150,157,233]){
  const p=players[i-1]
@@ -47,4 +48,4 @@ assert.equal(photoURL({...players[0],id:'ipl26-1'}),'')
 assert.equal(records['ipl27-4'].stats.runs,9336)
 assert.match(career(players[0]),/4\/6/)
 assert.match(career(players[75]),/original catalogue lists 102/)
-console.log('PASS player profiles, 208 IPL records, 9 T20I records, 92 local WebP credits, mystery and legacy fallback')
+console.log('PASS player profiles, 208 IPL records, 9 T20I records, 93 credited local photos, mystery and legacy fallback')

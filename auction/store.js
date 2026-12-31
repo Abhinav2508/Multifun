@@ -1,3 +1,4 @@
+const franchises=require('./franchises')
 const squad=require('./squad')
 const {Pool}=require('pg')
 const {randomUUID,randomBytes,createHash,randomInt}=require('node:crypto')
@@ -19,7 +20,14 @@ function label(x){
 function settings(v){
  guard(integer(v.capacity,2,10)&&integer(v.budget,500,50000)&&integer(v.seconds,5,180)&&integer(v.step,1,500),'Check auction settings')
  guard(v.format===undefined||['grouped','official'].includes(v.format),'Unknown catalogue')
- return {ipl:true,format:v.format,secondChance:v.secondChance===true,capacity:v.capacity,budget:v.budget,seconds:v.seconds,step:v.step,reset:v.reset!==false,
+ let rules={}
+ if(v.mode){
+  guard(['mega','quick','mini','custom','mystery','solo'].includes(v.mode),'Unknown auction mode')
+  const competitive=!['quick','custom'].includes(v.mode)
+  rules={version:2,spectators:v.spectators===true,mode:v.mode,minimum:competitive?18:v.mode==='quick'?11:1,
+   strict:competitive&&v.strict===true,extension:v.extension===true,succession:v.succession===true}
+ }
+ return {...rules,ipl:true,format:v.format,secondChance:v.secondChance===true,capacity:v.capacity,budget:v.budget,seconds:v.seconds,step:v.step,reset:v.reset!==false,
   autopause:v.autopause!==false,mystery:v.mystery===true,market:v.market===true}
 }
 function store(url){
@@ -57,7 +65,24 @@ function store(url){
     guard(!v.ids.some(id=>String(id).startsWith('ipl26-')),'Refresh to load the current catalogue')
     const players=await q("SELECT profile FROM aa_players WHERE id=ANY($1) ORDER BY (profile->>'seq')::int",v.ids)
     guard(players.length===v.ids.length,'Unknown player')
-    const order=catalogue.arrange(players.map(x=>x.profile),cfg.format)
+    if(cfg.version===2&&cfg.mode!=='custom'){
+     const error=(await import('./rules.mjs')).feasibility(players.map(x=>x.profile),cfg)
+     guard(!error,error)
+    }
+    const pool=players.map(x=>x.profile)
+    if(cfg.mode==='mystery')cfg.mystery=true
+    const picks=cfg.mode==='mini'?franchises.draft(pool,cfg.capacity):[]
+    if(cfg.mode==='mini'){
+     guard(picks.length===cfg.capacity*11,'Mini needs the full player pool')
+     for(let i=0;i<cfg.capacity;i++)guard(picks.filter(x=>x.index===i).reduce((n,x)=>n+x.p.base,0)+7*30<=cfg.budget,'Increase the purse to cover retentions and seven purchases')
+    }
+    const order=catalogue.arrange(pool.filter(p=>!picks.some(x=>x.p===p)),cfg.format)
+    if(picks.length){
+     cfg.retained=picks.length
+     for(const set of order.sets)set.start+=picks.length
+     order.sets.unshift({label:'Retained at base',start:0,size:picks.length})
+     order.ids.unshift(...picks.map(x=>x.p.id))
+    }
     cfg.sets=order.sets
     const room=randomUUID()
     await q("INSERT INTO aa_rooms(id,code,title,host,status,settings,progress) VALUES($1,$2,$3,$4,'LOBBY',$5,$6)",room,code,label(v.title),id,cfg,{pos:0,total:players.length})
@@ -76,7 +101,7 @@ function store(url){
     guard(!teams.some(t=>t.name.toLowerCase()===name.toLowerCase()),'Duplicate team or request')
     return {name,color:value.color,logo:logo(value.logo)}
    }
-   async function seat({name,color,secret,logo:mark},purse,ready){
+   async function seat({name,color,secret,logo:mark},purse,ready,id){
     const member={room,id,number:teams.length+1,name,color,purse,ready,seen:ms,secret,
      objective:['balance','save','allround','india'][randomInt(4)],players:[],squad:squad.summary([])}
     await q('INSERT INTO aa_members(room,id,secret,seen,objective,ready) VALUES($1,$2,$3,$4,$5,$6)',room,id,secret,ms,member.objective,ready)
@@ -87,8 +112,22 @@ function store(url){
    if(joining){
     guard(r.status==='LOBBY'&&teams.length<cfg.capacity,'Lobby closed or full')
     token=randomBytes(32).toString('hex')
-    await seat({...identity(v),secret:hash(token)},cfg.budget,false)
+    await seat({...identity(v),secret:hash(token)},cfg.budget,false,id)
+    if(creating&&cfg.version){
+     const count=cfg.mode==='solo'?cfg.capacity-1:v.bots??0
+     guard(integer(count,0,cfg.capacity-1),'Leave a seat for the host')
+     if(count){
+      cfg.bots=[]
+      for(const bot of franchises.bots(count)){
+       const botId=randomUUID()
+       await seat({...identity(bot),secret:hash(randomBytes(32))},cfg.budget,true,botId)
+       cfg.bots.push(botId)
+      }
+      await q('UPDATE aa_rooms SET settings=$2 WHERE id=$1',room,cfg)
+     }
+    }
    }
+   for(const t of teams)if(cfg.bots?.includes(t.id))t.seen=ms
    const invite=cfg.invite
    if(a==='requestSeat'){
     guard(r.status==='PAUSED'&&teams.length<10&&invite&&invite.id===v.invite&&!invite.pending,'Invitation closed or already claimed')
@@ -127,25 +166,46 @@ function store(url){
     await q('UPDATE aa_members SET seen=$3 WHERE room=$1 AND id=$2',room,me.id,ms)
    }
    const ctx={q,r,g,teams,me,ms,cfg,guard}
-   if(a!=='state'||v.version!==r.version||event||r.status==='RUNNING'&&ms>=Number(r.due))await squad.load(ctx)
+   if(a!=='state'||v.version!==r.version||event||cfg.succession&&ms-host.seen>=90000||r.status==='RUNNING'&&ms>=Number(r.due))await squad.load(ctx)
    if(!cfg.sets){
     const old=await q('SELECT profile FROM aa_lots JOIN aa_players ON player=id WHERE room=$1 ORDER BY pos',room)
     cfg.sets=catalogue.arrange(old.map(x=>x.profile)).sets
    }
    let rejected
    if(!event&&r.status==='RUNNING'&&ms>=Number(r.due))event=await engine.expire(ctx)
+   if(!event&&a==='tick'&&g.botAt<=ms&&r.status==='RUNNING')event=await franchises.step(ctx)
+   if(!event&&cfg.succession&&['LOBBY','PAUSED'].includes(r.status)&&ms-host.seen>=90000){
+    const next=teams.find(t=>!cfg.bots?.includes(t.id)&&ms-t.seen<30000)
+    if(next){r.host=next.id;delete cfg.invite;event='succession'}
+   }
    if(event&&!joining&&!['state','tick'].includes(a))rejected='Auction changed. Check the latest lot.'
    if(!event&&!['state','tick'].includes(a)){
-    if(a==='xi'||a==='targets'){
+    if(['xi','targets','scout'].includes(a)){
      const plan=me.plan
-     if(a==='xi')plan.xi=squad.validate(me.players,v,guard)
+     if(a==='scout'){
+      guard(typeof v.player==='string'&&typeof v.backup==='string'&&v.player!==v.backup)
+      guard(['Must buy','Preferred','Backup'].includes(v.priority)&&integer(v.max,0,50000))
+      guard(typeof v.notes==='string'&&v.notes.length<=220,'Notes must fit 220 characters')
+      const ids=[v.player,v.backup].filter(Boolean)
+      const lots=await q('SELECT DISTINCT player FROM aa_lots WHERE room=$1 AND player=ANY($2)',room,ids)
+      guard(v.player&&lots.length===ids.length,'Choose players from this auction')
+      plan.scouting??={}
+      plan.scouting[v.player]={priority:v.priority,max:v.max,notes:v.notes,backup:v.backup}
+      if(!me.watchlist.includes(v.player)){
+       me.watchlist.push(v.player)
+       await q('UPDATE aa_members SET watchlist=$3 WHERE room=$1 AND id=$2',room,me.id,me.watchlist)
+      }
+     }else if(a==='xi'){
+      guard(!cfg.version||r.status!=='COMPLETED','Final scores locked')
+      plan.xi=squad.validate(me.players,v,guard)
+     }
      else{
       const keys=['BATTER','BOWLER','WICKETKEEPER','ALL-ROUNDER','FA','SP']
       guard(keys.every(k=>integer(v[k],0,25)),'Targets must be 0 to 25')
       plan.targets=Object.fromEntries(keys.map(k=>[k,v[k]]))
      }
      await q('UPDATE aa_members SET plan=$3 WHERE room=$1 AND id=$2',room,me.id,plan)
-     return {privatePlan:plan}
+     return {privatePlan:plan,...(a==='scout'?{privateList:me.watchlist}:{})}
     }else if(a==='bookmark'){
      guard(typeof v.player==='string'&&typeof v.add==='boolean')
      const [lot]=await q('SELECT pos FROM aa_lots WHERE room=$1 AND player=$2 LIMIT 1',room,v.player)
@@ -173,7 +233,24 @@ function store(url){
      await engine.pass(ctx,v)
     }else{
      guard(host===me,'Host only')
-     if(a==='inviteSeat'){
+     if(a==='addBot'){
+      const lobby=r.status==='LOBBY'
+      guard(lobby||r.status==='PAUSED','Pause before adding a bot')
+      guard(v.version===r.version,'Teams changed. Try again.')
+      guard(!invite,'Close the open invitation first')
+      guard(teams.length<(lobby?cfg.capacity:10),'No free seats')
+      const average=Math.floor(teams.reduce((sum,t)=>sum+t.purse,0)/teams.length)
+      const purse=lobby||v.mode==='full'?cfg.budget:v.mode==='average'?average:v.mode==='custom'?v.purse:null
+      guard(integer(purse,1,cfg.budget),'Choose a positive purse up to the original budget')
+      const bot=franchises.bots(9).find(b=>!teams.some(t=>t.name.toLowerCase()===b.name.toLowerCase()))||
+       {name:'CPU '+randomBytes(4).toString('hex'),color:'#795ac1'}
+      await seat({...identity(bot),secret:hash(randomBytes(32))},purse,true,id)
+      ;(cfg.bots??=[]).push(id)
+      if(!lobby){
+       cfg.capacity=teams.length
+       cfg.startingBudgets={...cfg.startingBudgets,[id]:purse}
+      }
+     }else if(a==='inviteSeat'){
       guard(r.status==='PAUSED'&&teams.length<10&&!invite,'Pause first, or close the existing invite')
       const average=Math.floor(teams.reduce((sum,t)=>sum+t.purse,0)/teams.length)
       const purse=v.mode==='full'?cfg.budget:v.mode==='average'?average:v.mode==='custom'?v.purse:null
@@ -183,7 +260,7 @@ function store(url){
       guard(r.status==='PAUSED'&&invite&&invite.id===v.invite,'Invitation changed')
       if(a==='approveSeat'){
        guard(teams.length<10&&invite.pending,'Waiting for a team')
-       await seat(invite.pending,invite.purse,true)
+       await seat(invite.pending,invite.purse,true,id)
        cfg.capacity=teams.length
        cfg.startingBudgets={...cfg.startingBudgets,[id]:invite.purse}
       }
@@ -192,13 +269,14 @@ function store(url){
       guard(r.status==='COMPLETED'&&cfg.secondChance&&!g.replay&&g.pos+1===g.total&&['SOLD','UNSOLD'].includes(g.phase),'Replay unavailable')
       await catalogue.appendUnsold(ctx)
       guard(g.replay,'No unsold players')
-      r.status='RUNNING';delete g.left
+      delete g.scores;r.status='RUNNING';delete g.left
       await engine.expire(ctx)
      }else if(a==='transfer'){
-      guard(['LOBBY','PAUSED'].includes(r.status)&&teams.some(t=>t.id===v.id&&ms-t.seen<30000))
+      guard(['LOBBY','PAUSED'].includes(r.status)&&teams.some(t=>t.id===v.id&&!cfg.bots?.includes(t.id)&&ms-t.seen<30000))
       r.host=v.id
      }else if(a==='start'){
       guard(r.status==='LOBBY'&&teams.length===cfg.capacity&&teams.every(t=>t.ready&&ms-t.seen<30000),'Waiting for every team to be ready')
+      if(cfg.retained)await franchises.retain(ctx)
       r.status='RUNNING';await engine.open(ctx)
      }else if(a==='pause'){
       guard(r.status==='RUNNING');g.left=Number(r.due)-ms;r.due=null;r.status='PAUSED'
@@ -215,8 +293,13 @@ function store(url){
     event=a
    }
    if(event){
+    franchises.schedule(ctx)
+    if(cfg.version===2&&r.status==='COMPLETED'){
+     const {score}=await import('./rules.mjs')
+     g.scores=Object.fromEntries(teams.map(t=>[t.id,score(t,cfg)]))
+    }
     if(invite&&(r.status!=='PAUSED'||a==='transfer'))delete cfg.invite
-    if(invite!==cfg.invite||a==='logo'||(joining&&cfg.logos?.[id]))await q('UPDATE aa_rooms SET settings=$2 WHERE id=$1',room,cfg)
+    if(invite!==cfg.invite||a==='addBot'||a==='logo'||(joining&&cfg.logos?.[id]))await q('UPDATE aa_rooms SET settings=$2 WHERE id=$1',room,cfg)
     r.version++
     await q('UPDATE aa_rooms SET version=$2,status=$3,due=$4,host=$5,progress=$6,saved=clock_timestamp() WHERE id=$1',room,r.version,r.status,r.due,r.host,g)
     await q('INSERT INTO aa_events(room,version,kind,actor,details) VALUES($1,$2,$3,$4,$5)',room,r.version,event,me?.id,{...g,host:r.host,status:r.status})

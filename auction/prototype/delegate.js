@@ -14,11 +14,36 @@ function texture(name){
 
 // Geometry and material maps are shared across all teams. Only bone transforms are per seat.
 const templates=new Map()
-async function load(role){
+const isHair=name=>/^(short|braid|bob|ponytail|afro)/.test(name)
+const styles=new Map()
+// Bound simultaneous gzip expansion, JSON parsing and texture decoding on phones.
+const waiting=[]
+let loading=0
+function limitedLoad(task){
+ return new Promise((resolve,reject)=>{
+  function start(){
+   loading++
+   task().then(resolve,reject).finally(()=>{
+    loading--
+    waiting.shift()?.()
+   })
+  }
+  if(loading<2)start()
+  else waiting.push(start)
+ })
+}
+async function unpack(role){
  const response=await fetch(new URL(role+'.gz',import.meta.url))
  if(!response.ok)throw Error('Missing '+role)
- const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
- const parts=await Promise.all(data.parts.map(async part=>{
+ return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
+}
+async function geometry(part){
+  if(!part.b){
+   // Alternate hair follows the head rigidly. No duplicate weights in the download.
+   part.b=new Uint16Array(part.p.length/3*4)
+   part.w=new Float32Array(part.b.length)
+   for(let i=0;i<part.b.length;i+=4){part.b[i]=2;part.w[i]=1}
+  }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(part.p,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(part.u,2))
@@ -44,15 +69,67 @@ async function load(role){
   for(const [key,attr] of Object.entries(g.attributes))low.setAttribute(key,attr)
   low.setIndex(indices)
   return {g,low,n:part.n,map:await texture(part.t)}
- }))
- return {j:data.j,parts}
+}
+async function load(role){
+ const data=await unpack(role)
+ return {j:data.j,parts:await Promise.all(data.parts.map(geometry))}
+}
+function haircuts(role){
+ if(!styles.has(role))styles.set(role,limitedLoad(()=>unpack(role+'-styles').then(list=>Promise.all(list.map(geometry)))))
+ return styles.get(role)
 }
 
-export async function delegate(role,seat,phase,variant=0,standing=false,prop=null){
- if(!templates.has(role))templates.set(role,load(role))
- const data=await templates.get(role)
+// Tint the jaw and upper lip on the skinned surface. No separate beard draw call.
+// Geometry views reuse all source attributes except the small RGB mask.
+function facialHair(part,eyes,style){
+ if(!style)return part
+ const pos=part.g.attributes.position
+ const tint=new Uint8Array(pos.count*3).fill(255)
+ eyes.g.computeBoundingBox()
+ const center=eyes.g.boundingBox.getCenter(new T.Vector3())
+ const smooth=T.MathUtils.smoothstep
+ for(let i=0;i<pos.count;i++){
+  const x=Math.abs(pos.getX(i)),y=center.y-pos.getY(i),z=pos.getZ(i)-center.z
+  if(y<.02||y>.144||x>.082||z<-.07)continue
+  const side=smooth(x,.025,.066)
+  const jaw=smooth(y,.082-side*.055,.094-side*.055)*(1-smooth(y,.116,.144))
+  const lip=(1-smooth(Math.abs(y-.059-x*.23),.002,.008))*(1-smooth(x,.021,.033))
+  const edge=smooth(z,-.013-.062*side,.005-.055*side)
+  const beard=style===2?jaw*(1-smooth(x,.018,.032)):jaw
+  const shade=Math.max(beard,lip)*edge*(style===1?.68:.88)
+  tint.set([255-218*shade,255-225*shade,255-227*shade],3*i)
+ }
+ const color=new T.Uint8BufferAttribute(tint,3,true)
+ function painted(source){
+  const g=new T.BufferGeometry()
+  for(const [name,attr] of Object.entries(source.attributes))g.setAttribute(name,attr)
+  g.setAttribute('color',color);g.setIndex(source.index)
+  return g
+ }
+ return {...part,g:painted(part.g),low:painted(part.low)}
+}
+
+export async function delegate(role,seat,phase,variant=0,standing=false,prop=null,edition=0){
+ if(!templates.has(role))templates.set(role,limitedLoad(()=>load(role)))
+ const base=await templates.get(role)
+ let haircut
+ if(edition){
+  try{haircut=(await haircuts(role))[edition-1]}
+  catch{console.warn('Using original haircut for',role)}
+ }
+ const female=base.parts.some(p=>p.n.startsWith('female_'))
+ const beard=female||standing?0:(edition+(['director','coach','manager'].includes(role)?1:0))%3
+ const eyes=base.parts.find(p=>p.n==='low-poly')
+ const parts=base.parts.map(p=>{
+  if(haircut&&isHair(p.n))return haircut
+  if(p.n==='skin')return facialHair(p,eyes,beard)
+  return p
+ })
+ const data={j:base.j,parts}
  const joints=data.j.map(v=>new T.Vector3(...v))
  const rig=new T.Group()
+ rig.name=role
+ rig.userData.appearance={role,edition,beard,hair:parts.find(p=>isHair(p.n)).n}
  const bones=parents.map(()=>new T.Bone())
  parents.forEach((parent,i)=>{
   if(parent<0)rig.add(bones[i])
@@ -65,13 +142,18 @@ export async function delegate(role,seat,phase,variant=0,standing=false,prop=nul
  const skeleton=new T.Skeleton(bones)
  const meshes=data.parts.map(part=>{
   const {g}=part
-  const skin=part.n==='skin',hair=/short|braid|eyebrow/.test(part.n)
+  const skin=part.n==='skin',hair=isHair(part.n)||part.n.startsWith('eyebrow')
   const color=skin?['#e7b397','#fcd6be','#dab298'][phase]:part.n==='female_casualsuit01'?'#d689ff':'#ffffff'
-  const mat=new T.MeshStandardMaterial({map:part.map,color,
+  const mat=new T.MeshStandardMaterial({map:part.map,color,vertexColors:!!g.attributes.color,
    roughness:part.n==='low-poly'?.26:skin?.62:.85,side:T.DoubleSide,alphaTest:hair?.39:.1})
   if(skin)mat.color.multiplyScalar(1-.065*(variant%5))
-  if(hair)mat.color.multiplyScalar(1+.4*(variant%3))
-  if(part.n.includes('suit'))mat.color.multiply(new T.Color(['#ffffff','#becbf9','#d8c5e9','#becadd'][variant%4]))
+  if(hair){
+   mat.color.set(['#fff3e4','#df9870','#c1c7cf'][edition]).multiplyScalar([.85,2.4,5][edition])
+  }
+  if(part.n.includes('suit')){
+   const wardrobe=['#ffffff','#ff9962','#62c9ea','#b0caff','#62df96','#f198f5']
+   mat.color.multiply(new T.Color(wardrobe[edition+3*(variant%2)]))
+  }
   const body=new T.SkinnedMesh(g,mat)
   body.bind(skeleton,new T.Matrix4())
   body.castShadow=body.receiveShadow=true
@@ -113,7 +195,7 @@ export async function delegate(role,seat,phase,variant=0,standing=false,prop=nul
  const grip=new T.Vector3()
  const palm=rest(11,16).multiplyScalar(.074)
  let previous
- return (time,bid,win,loss,distant=false)=>{
+ return (time,bid,win,loss,distant=false,expressive=false)=>{
   if(previous!==distant){
    previous=distant
    meshes.forEach((body,i)=>{
@@ -130,6 +212,24 @@ export async function delegate(role,seat,phase,variant=0,standing=false,prop=nul
   bones[2].rotation.set(.02+.13*look+.15*(phase===1)+loss*.19-win*.09,
    .32*Math.sin(t*.45)+(phase===1?-.05:phase===2?.08:0),.036*Math.cos(t))
   arms.forEach(move=>move(phase===0?bid:0,.08*talk+win*(.2+.09*Math.sin(t*7))+.05*bid))
+  // Base pose is rebuilt above, so a quality change cannot leave a raised wrist.
+  if(expressive&&!distant){
+   const beat=t*.84+edition*2.1
+   const consult=Math.max(0,Math.sin(beat*.52))**4
+   const nod=Math.sin(beat*5)*consult
+   const cheer=win*Math.sin(t*9)
+   const glance=phase===1?1:-1
+   bones[1].rotation.x+=.045*consult-.045*bid
+   bones[1].rotation.y+=glance*.095*consult
+   bones[2].rotation.y+=glance*.19*consult+loss*.09*Math.sin(t*8)
+   bones[2].rotation.x+=.07*nod-.06*cheer+.06*bid
+   bones[4].rotation.x-=.12*consult+.22*win
+   bones[5].rotation.z+=.16*nod+.24*cheer
+   if(phase!==0){
+    bones[10].rotation.x-=.13*bid+.15*win
+    bones[11].rotation.z+=.19*cheer-.06*nod
+   }
+  }
   if(prop?.visible){
    grip.copy(palm)
    bones[11].localToWorld(grip)

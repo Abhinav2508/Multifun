@@ -3,6 +3,9 @@ import {RoundedBoxGeometry} from './rounded.js'
 import {delegate} from './delegate.js'
 
 
+// Stable order across clients and late joins. Every ten seats start a new wardrobe.
+export const roster=['owner','analyst','expert','director','scout','coach','manager','partner','selector','advisor']
+
 export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,quality,reduced,camera}){
  const pi=Math.PI
  const material=(color,roughness=.75,metalness=0,map=null)=>new T.MeshStandardMaterial({color,roughness,metalness,map})
@@ -170,13 +173,14 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
   }).catch(console.warn)
  }
  function animateRoom(time,bid){
+  keyLight.intensity=quality.value==='low'?95:115+Math.max(0,bid||0)*18
   ceilingRails.visible=ceiling.visible=camera.position.y<10.65
   room.visible=Math.abs(camera.position.x)<17.5
   rear.visible=camera.position.z<24
   gallery.forEach(g=>g.visible=quality.value!=='low')
   gavel.visible=!!announce
   gavel.rotation.z=.8-bid*.55
-  announce?.(time,bid*.56,0,0,false)
+  announce?.(time,bid*.56,0,0,false,quality.value==='high'&&!reduced)
  }
 
  function table(parent,team,index){
@@ -251,8 +255,11 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
   display(paddle,0,.31,.026,.17,.15)('#17142e',[[String(team.number),660,.5,'white']])
   paddle.visible=false
   const moves=[]
-  const ready=Promise.all(['owner','analyst','expert'].map(async (role,i)=>{
-   const move=await delegate(role,seats[i],i,index,false,i===0?paddle:null)
+  const ready=Promise.all(seats.map(async (seat,i)=>{
+   const slot=index*seats.length+i
+   const role=roster[slot%roster.length]
+   const edition=Math.floor(slot/roster.length)
+   const move=await delegate(role,seat,i,index,false,i===0?paddle:null,edition)
    move(index,0,0,0,true)
    moves.push(move)
   }))
@@ -268,7 +275,7 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
   overview.material.depthWrite=false
   overview.material.transparent=true
   overview.renderOrder=10
-  let next=0,wasFar
+  let next=0,wasFar,wasExpressive
   function animate(now,lift,won,lost){
    const distance=camera.position.distanceTo(parent.position)
    // Rotate the outward display toward the overview camera, without covering the front plate.
@@ -284,10 +291,11 @@ export function venue({scene,stage,mesh,group,cube,light,display,sun,schedule,qu
    paddle.visible=lift>.08
 
    paddle.rotation.z=-.16*lift
-   if(far===wasFar&&now<next&&!lift&&!won&&!lost)return
-   wasFar=far
+   const expressive=quality.value==='high'&&!reduced&&!far
+   if(expressive===wasExpressive&&far===wasFar&&now<next&&!lift&&!won&&!lost)return
+   wasFar=far;wasExpressive=expressive
    next=now+(far?320:48)
-   for(const move of moves)move(reduced?0:now*.001,lift,won,lost,far)
+   for(const move of moves)move(reduced?0:now*.001,lift,won,lost,far,expressive)
   }
   return {ready,brand,band,label,badge:badgeBack,animate}
  }

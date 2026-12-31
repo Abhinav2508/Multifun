@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from './rounded.js'
 import {hall} from './hall.js'
+import {roster} from './venue.js'
 import {delegate} from './delegate.js'
 
 const $=s=>document.querySelector(s)
@@ -167,7 +168,15 @@ function resize(){
 $('#quality').onchange=window.onresize=resize
 resize()
 async function run(){
- const moves=await Promise.all([delegate('owner',seat(0,-1.04),0),delegate('analyst',seat(-1.31,-.10),1),delegate('expert',seat(1.31,-.13),2)])
+ const table=$('#table')
+ for(let i=0;i<10;i++)table.add(new Option('Table '+(i+1),i))
+ const index=Math.max(0,Math.min(9,parseInt(location.search.slice(1))||0))
+ table.value=index
+ table.onchange=()=>location.search=table.value
+ const moves=await Promise.all([seat(0,-1.04),seat(-1.31,-.10),seat(1.31,-.13)].map((chair,i)=>{
+  const slot=index*3+i
+  return delegate(roster[slot%roster.length],chair,i,index,false,null,Math.floor(slot/roster.length))
+ }))
  $('#message').textContent=''
  let last=0,yaw=0
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -178,7 +187,7 @@ async function run(){
   last=now
   const t=now/1000,dt=t-start
   const pulse=Math.min(1,dt*3,Math.max(0,(3-dt)*2))
-  for(const move of moves)move(reduced?0:t,mode==='Bid'?pulse:0,mode==='Won'?pulse:0,mode==='Outbid'?pulse:0)
+  for(const move of moves)move(reduced?0:t,mode==='Bid'?pulse:0,mode==='Won'?pulse:0,mode==='Outbid'?pulse:0,false,!reduced&&$('#quality').value==='high')
   yaw+=(angle-yaw)*ease
   camera.zoom+=(zoom-camera.zoom)*ease
   camera.position.set(3.65*Math.sin(yaw),1.32,3.65*Math.cos(yaw))

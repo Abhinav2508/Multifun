@@ -1,6 +1,12 @@
 const squad=require('./squad')
 const catalogue=require('./catalogue')
 // Integer lakh amounts only. Calls run under aa_rooms FOR UPDATE.
+async function limits(q,r,g,cfg,teams,player){
+ if(!cfg.strict)return {}
+ const {outlook}=await import('./rules.mjs')
+ const pool=(await q('SELECT profile FROM aa_lots JOIN aa_players ON id=player WHERE room=$1 AND pos>$2',r.id,g.pos)).map(x=>x.profile)
+ return Object.fromEntries(teams.map(t=>[t.id,Math.max(0,outlook(t,player,pool,cfg.minimum).limit)]))
+}
 async function bid({q,r,g,me,ms,cfg,guard},v){
  guard(r.status==='RUNNING'&&g.phase==='OPEN'&&ms<Number(r.due),'Bidding closed')
  guard(v.pos===g.pos&&v.version===r.version,'A newer bid or lot is live')
@@ -12,9 +18,11 @@ async function bid({q,r,g,me,ms,cfg,guard},v){
  const price=g.amount?g.amount+(g.step||cfg.step):lot.profile.base
  guard(v.amount===price,'Incorrect bid increment')
  guard(me.purse>=price,'Insufficient purse')
+ if(cfg.strict)guard(price<=(await limits(q,r,g,cfg,[me],lot.profile))[me.id],'Reserve funds to complete your squad')
  await q('INSERT INTO aa_bids VALUES($1,$2,$3,$4,$5,$6)',r.id,g.pos,me.id,price,v.request,ms)
  g.amount=price;g.leader=me.id
  if(cfg.reset)r.due=ms+cfg.seconds*1000
+ else if(cfg.extension)r.due=Math.max(Number(r.due),ms+5000)
 }
 async function pass(ctx,v){
  const {r,g,me,ms,guard}=ctx
@@ -31,7 +39,8 @@ async function settleIfDone(ctx){
  const minimum=g.step||(cfg.market?Math.ceil(cfg.step/2):cfg.step)
  const player=(await q('SELECT profile FROM aa_lots JOIN aa_players ON id=player WHERE room=$1 AND pos=$2',r.id,g.pos))[0].profile
  const cost=g.leader?g.amount+minimum:player.base
- if(!teams.some(t=>t.id!==g.leader&&!g.passed?.includes(t.id)&&t.purse>=cost&&(!cfg.ipl||!squad.blocked(t,player))))await close(ctx)
+ const caps=await limits(q,r,g,cfg,teams,player)
+ if(!teams.some(t=>(caps[t.id]??t.purse)>=cost&&t.id!==g.leader&&!g.passed?.includes(t.id)&&t.purse>=cost&&(!cfg.ipl||!squad.blocked(t,player))))await close(ctx)
 }
 async function open(ctx){
  const {g,cfg,r,ms}=ctx
@@ -89,4 +98,4 @@ async function control(ctx,a){
   complete(r)
  }
 }
-module.exports={bid,pass,expire,control,open,settleIfDone}
+module.exports={limits,bid,pass,expire,control,open,settleIfDone}

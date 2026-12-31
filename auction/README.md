@@ -67,3 +67,25 @@ For nine players without IPL figures, the separate `t20i` field uses Cricsheet m
 The local WebP photos in `portraits/` come from Wikimedia Commons. Each file uses the matching record's author, Commons file title, attribution and licence link. Resized versions retain the stated source licence. No endorsement is implied. Keep the credit text, licence links and source links with the photos. Missing photos use the existing text presentation. No API key or external request is needed during play.
 
 Run `node auction/profiles.test.mjs` to validate the snapshot and image files.
+
+## Version 2 rooms
+
+Rooms with no mode keep classic scoring. New modes store settings and final results in the existing room JSON and private plans in member JSON. No additional schema migration is needed for a current installation. Deploy the server and browser modules together.
+
+Mega, Mini, Solo and Mystery require 18 players for ranking. Quick requires 11 and Custom allows one. Mini charges base prices for its initial allocations. Strict reserve estimates the cheapest eligible remaining purchases at base prices. Rival bids can still make completion impossible.
+
+Final scores use the last saved XI or an automatic selection. The 100 points cover XI quality (40), role balance (20), recent form (15), bench (10), value (10) and budget (5). Incomplete teams cannot win. These are game estimates. The 2024–26 splits in form.mjs derive from the Cricsheet IPL source and licence above, excluding super overs. Batting position estimates reflect observed entry order.
+
+Spectator access is optional. Anyone with the link can read the public scoreboard when enabled. Push-to-talk uses a secure browser context or localhost. Voice packets are relayed to joined participants in the same server process, without recording. Multiple server replicas would require a shared relay.
+
+Run npm test, node auction/profiles.test.mjs and node auction/upgrade.test.mjs. For database tests set AUCTION_TEST_URL to a disposable PostgreSQL database on 127.0.0.1 with phases_ in its name. Stop other schedulers on that database before running npm run test:auction and node auction/upgrade.integration.test.js. Tests create rooms and advance deadlines.
+
+## Hall controls and media
+
+Hosts can fill unused lobby seats with CPU franchises. During an auction, choose Add team, pause and choose a starting purse before adding a bot. Close pending human invitations first. Late teams receive no past purchases. The ten-team cap still applies.
+
+Broadcast uses the current camera and a single scene render. Settings lets each visitor choose a preferred graphics level. Adaptive graphics may lower that level during sustained slow animation and restore it after sustained fast frames. Disable it for fixed quality. Reduced motion skips franchise introductions.
+
+Chat includes a four-second private microphone level test. This check does not transmit samples. Join voice and hold the talk button to transmit. Microphones require localhost or HTTPS.
+
+The additional resized JPEG of Dasun Shanaka is by 04 ATM 04, from Wikimedia Commons (File:Dasun Shanaka in 2022.jpg), distributed under https://creativecommons.org/licenses/by-sa/4.0/.

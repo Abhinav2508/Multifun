@@ -124,7 +124,7 @@ async function moduleFrom(name){
  return import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 }
 globalThis.delegate=(await moduleFrom('delegate.js')).delegate
-const {venue}=await moduleFrom('venue.js')
+const {venue,roster}=await moduleFrom('venue.js')
 for(const count of [2,4,6,10]){
  const tables=[]
  const update=hall({clientWidth:832,clientHeight:348,addEventListener(){}},null,env=>{
@@ -146,6 +146,28 @@ for(const count of [2,4,6,10]){
  draw()
  const desks=scene.children.filter(g=>g.isGroup&&g.position.y===.07)
  assert.equal(desks.length,count)
+ const people=[]
+ for(const desk of desks)desk.traverse(o=>{
+  if(o.userData.appearance)people.push(o)
+ })
+ assert.equal(people.length,count*3)
+ assert.equal(new Set(people.map(o=>o.name)).size,Math.min(10,count*3))
+ if(count===10){
+  assert.equal(roster.length,10)
+  for(const name of roster){
+   const group=people.filter(o=>o.name===name)
+   assert.equal(group.length,3)
+   assert.equal(new Set(group.map(o=>o.userData.appearance.hair)).size,3)
+   const jackets=group.map(o=>o.children.find(c=>c.isSkinnedMesh))
+   assert.equal(new Set(jackets.map(j=>j.material.color.getHex())).size,3)
+   assert.equal(new Set(jackets.map(j=>j.geometry)).size,1)
+   for(const rig of group){
+    if(!rig.userData.appearance.beard)continue
+    const skin=rig.children.find(c=>c.geometry?.attributes.color)
+    assert.ok(skin.geometry.attributes.color.array.some(c=>c<160))
+   }
+  }
+ }
  for(const g of desks){
   const rigs=new Set()
   g.traverse(o=>{if(o.isSkinnedMesh)rigs.add(o.skeleton)})
@@ -175,3 +197,51 @@ for(const count of [2,4,6,10]){
  update.focus('wide');draw()
 }
 console.log('PASS real rigs, 2/4/6/10 teams, desk statuses, sale, remaining funds, slots, overseas and pass reset')
+
+
+// Drive the existing renderer with synthetic animation intervals, excluding idle redraws.
+{
+ let reset,now=performance.now()+4000
+ const adaptive={checked:true,addEventListener:(_,fn)=>{reset=fn}}
+ const status={}
+ const original=document.getElementById
+ document.getElementById=id=>id==='adaptive'?adaptive:id==='qualityStatus'?status:original(id)
+ globalThis.matchMedia=()=>({matches:false})
+ const update=hall({clientWidth:900,clientHeight:420,addEventListener(){}})
+ const teams=seating(2).map((_,i)=>({id:String(i),number:i+1,color:'#9977ff',name:'Test',purse:5000,online:true,squad:{slots:25}}))
+ const s={teams,me:'0',status:'RUNNING',settings:{budget:5000,step:50},player:{base:100,name:'Test'},progress:{pos:0,phase:'OPEN'},bids:[],now}
+ update(s,25,String)
+ function drive(count,delta){
+  for(let i=0;i<count;i++){
+   if(i%8===0)update.focus(i%16?'stage':'wide')
+   frame(now+=delta)
+  }
+ }
+ drive(45,55)
+ assert.match(status.textContent,/low/)
+ assert.equal(quality.value,'medium')
+ drive(1050,16)
+ assert.match(status.textContent,/medium/)
+ adaptive.checked=false
+ reset()
+ drive(50,60)
+ assert.match(status.textContent,/medium.*Fixed/)
+ console.log('PASS adaptive drop, recovery, fixed preference and quality ceiling')
+}
+
+
+// Compare identical inputs at the same time. Extra animation must disappear on downgrade.
+{
+ const seat=new Three.Group()
+ const move=await delegate('director',seat,0,1)
+ const skeleton=seat.children[0].children.find(o=>o.isSkinnedMesh).skeleton
+ function pose(high,far=false){
+  move(1.4,.5,.7,0,far,high)
+  return skeleton.bones.flatMap(b=>b.quaternion.toArray())
+ }
+ const base=pose(false)
+ assert.notDeepEqual(pose(true),base)
+ assert.deepEqual(pose(false),base)
+ assert.deepEqual(pose(true,true),base)
+}
+console.log('PASS ten delegate models, thirty outfits and hair combinations, shared meshes and extra gesture reset')
