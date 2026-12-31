@@ -1,5 +1,18 @@
 # Auction Arena
 
+## Folder guide
+
+- `client/` contains the auction screen, controls, hall and audio.
+- `server/` contains HTTP handlers, bidding, teams, snapshots and PostgreSQL storage.
+- `shared/` contains the 338-player catalogue, statistics, photo credits, rules and modules used by browser and Node tests.
+- `db/` contains the schema, migration runner and [338-player seed](db/seed-338.sql).
+- `portraits/` holds the credited local player photos.
+- `prototype/` contains the production 3D venue assets and the [standalone preview](prototype/README.md).
+- `tests/` contains unit, rendering and PostgreSQL integration tests.
+
+Use the project root for all commands. Browser URLs still use `/auction/` and the original asset names.
+
+
 ## Set up
 
 1. Run `npm ci` in the repository root on Node 20 or newer.
@@ -25,7 +38,7 @@ Run the same migration before switching the server to this version. It adds defa
 - Pause before a break. By default the server auto-pauses after 30 seconds without host contact. An earlier deadline still settles. The host can transfer control in the lobby or while paused to a connected team. End settles an open lot and finishes immediately. Unpresented players remain unauctioned.
 - The same room URL opens the saved auction. Save your recovery key separately. Only its hash is stored on the server. Browser storage contains team credentials and titles, never authoritative game state. Without a valid key or the original browser there is no automatic identity recovery.
 - Live clients receive version notifications over a streaming POST and fetch their private snapshot, with a six-second fallback heartbeat. Ledger updates append newly settled lots. PostgreSQL stores settings, position, deadline, participants, teams, objectives, lots, bids, events and purchases. Squads and objective progress derive from purchases. Only a team's owner sees its objective. Objectives are challenges without bonus points.
-- Strength is a game estimate. Each player earns 5 points plus one per 20 recorded appearances up to 5 extra, with fractional credit. Missing appearances add no credit. The strongest 4 batters, 4 bowlers, 2 all-rounders and 1 wicketkeeper contribute up to 90 total after scaling. Each represented role adds 2.5. Purse breaks strength ties.
+- Legacy strength is a game estimate. Each player earns 5 points plus one per 20 recorded appearances up to 5 extra, with fractional credit. Missing appearances add no credit. The strongest 4 batters, 4 bowlers, 2 all-rounders and 1 wicketkeeper contribute up to 90 total after scaling. Each represented role adds 2.5. Purse breaks strength ties.
 
 ## Squad upgrade
 
@@ -37,7 +50,7 @@ The optional private XI requires 11 owned players including a named captain and 
 
 ## Data provenance
 
-The custom 2027 pool includes 251 distinct supplied players and five unsold additions. No franchise assignments are included. Base prices are gameplay estimates based on prominence and IPL appearances. The game uses the IPL 2027 auction list for matched entries. Other roles are curated and capped status uses recorded international appearances, without applying special eligibility exemptions.
+The original 256 entries of the custom 2027 pool include 251 distinct supplied players and five unsold additions. No franchise assignments are included. Base prices are gameplay estimates based on prominence and IPL appearances. The game uses the IPL 2027 auction list for matched entries. Other roles are curated and capped status uses recorded international appearances, without applying special eligibility exemptions.
 
 Additional match counts are derived from [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/) through 16 December 2026. These counts reflect available scorecards and may be incomplete. Unavailable fields are null.
 
@@ -45,7 +58,7 @@ Seed the new IDs with the existing auction installer before creating rooms. Keep
 
 ## Tests
 
-Run `npm test` for regressions and data validation. For `npm run test:auction`, set AUCTION_TEST_URL to a dedicated disposable PostgreSQL database on localhost. Leave port 46218 available. Do not run another scheduler against the test database. The tests install tables and fixtures, kill and restart Node processes, simulate an hour of absence, accelerate deadlines through 256 lots, and delete their own rooms and fixture IDs. The 256 player profiles remain. These tests do not simulate six hours of continuous traffic.
+Run `npm test` for regressions and data validation. For `npm run test:auction`, set AUCTION_TEST_URL to a dedicated disposable PostgreSQL database on localhost. Leave port 46218 available. Do not run another scheduler against the test database. The tests install tables and fixtures, kill and restart Node processes, simulate an hour of absence, accelerate deadlines through 338 lots, and delete their own rooms and fixture IDs. The 338 player profiles remain. These tests do not simulate six hours of continuous traffic.
 
 
 ## Adding a team after the auction starts
@@ -58,7 +71,7 @@ The existing room settings JSON stores the pending invitation and per-team initi
 
 ## IPL profile snapshot
 
-The display-only records in `records.mjs` use the current catalogue ID plus a name and country check. There is no database migration. Older catalogues and mystery lots retain their existing presentation. Price and squad scoring still read the original catalogue.
+The performance records in `records.mjs` use the current catalogue ID plus a name and country check. There is no database migration. Older catalogues and mystery lots retain their existing presentation. Legacy scoring still reads the original catalogue.
 
 The new batting and bowling figures are derived from the [Cricsheet IPL JSON download](https://cricsheet.org/downloads/ipl_json.zip) under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/). The snapshot covers 1,243 matches through 31 May 2026. Each mapped row stores its Cricsheet person ID. Match counts use team sheets, so they can differ from the existing catalogue. Super overs are excluded. Runs are off the bat, balls faced exclude wides, and batting averages use dismissals. Bowling totals include wides and no-balls in runs conceded but exclude them from legal deliveries. Only wickets credited to the bowler are counted. Best figures rank wickets first and fewer runs second.
 
@@ -66,7 +79,7 @@ For nine players without IPL figures, the separate `t20i` field uses Cricsheet m
 
 The local WebP photos in `portraits/` come from Wikimedia Commons. Each file uses the matching record's author, Commons file title, attribution and licence link. Resized versions retain the stated source licence. No endorsement is implied. Keep the credit text, licence links and source links with the photos. Missing photos use the existing text presentation. No API key or external request is needed during play.
 
-Run `node auction/profiles.test.mjs` to validate the snapshot and image files.
+Run `node auction/tests/profiles.test.mjs` to validate the snapshot and image files.
 
 ## Version 2 rooms
 
@@ -78,7 +91,7 @@ Final scores use the last saved XI or an automatic selection. The 100 points cov
 
 Spectator access is optional. Anyone with the link can read the public scoreboard when enabled. Push-to-talk uses a secure browser context or localhost. Voice packets are relayed to joined participants in the same server process, without recording. Multiple server replicas would require a shared relay.
 
-Run npm test, node auction/profiles.test.mjs and node auction/upgrade.test.mjs. For database tests set AUCTION_TEST_URL to a disposable PostgreSQL database on 127.0.0.1 with phases_ in its name. Stop other schedulers on that database before running npm run test:auction and node auction/upgrade.integration.test.js. Tests create rooms and advance deadlines.
+Run npm test, node auction/tests/profiles.test.mjs and node auction/tests/upgrade.test.mjs. For database tests set AUCTION_TEST_URL to a disposable PostgreSQL database on 127.0.0.1 with phases_ in its name. Stop other schedulers on that database before running npm run test:auction and node auction/tests/upgrade.integration.test.js. Tests create rooms and advance deadlines.
 
 ## Hall controls and media
 
@@ -89,3 +102,13 @@ Broadcast uses the current camera and a single scene render. Settings lets each 
 Chat includes a four-second private microphone level test. This check does not transmit samples. Join voice and hold the talk button to transmit. Microphones require localhost or HTTPS.
 
 The additional resized JPEG of Dasun Shanaka is by 04 ATM 04, from Wikimedia Commons (File:Dasun Shanaka in 2022.jpg), distributed under https://creativecommons.org/licenses/by-sa/4.0/.
+
+### Expanded auction pool
+
+The 82 additional players (ipl27-257 through ipl27-338) use [2025 unsold results](https://www.business-standard.com/cricket/ipl/warner-to-bairstow-full-list-of-unsold-players-in-ipl-2025-mega-auction-124112501356_1.html) and [2026 auction coverage](https://www.indiatoday.in/sports/cricket/story/ipl-auction-2026-full-list-sold-unsold-retained-players-base-price-csk-pbks-srh-dc-rr-gt-lsg-rcb-mi-kkr-2836741-2025-12-16). Unsold includes shortlisted players listed as unsold, even if subsequently signed. The primary activity filter is inclusion on the December 2026 IPL shortlist. Additional overseas selections use franchise activity. This is a curated snapshot, not a live availability feed. Shortlist stats are historical, and Cricsheet aggregates are separate. Missing information stays null. The two 2025-only profiles use game set assignments by role.
+
+Run the insert-only seed `auction/db/seed-338.sql` before releasing the client. It requires the existing 256 profiles, rejects conflicts and can be repeated. No schema changes required. New rooms save catalogueSize. Older rooms keep their original directory and queue. Version 2 uses the performance and eligibility rules in rules.mjs. New rooms with succession enabled and automatic pause disabled can transfer the host during play after 90 seconds without resetting the clock.
+
+### Additional portrait credits
+
+The expanded catalogue adds 20 local JPEG crops, including David Warner by NAPARAZZI via [Flickr](https://www.flickr.com/photos/28990363@N05/6319536369) under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The other 19 are from Wikimedia Commons. Each crop keeps the original licence, including ShareAlike where applicable. The player profile links to the author credit, original and licence from records.mjs. Public domain marks identify source status. Photos are historical and may show players in previous kits. No external photo feed or database change is needed.

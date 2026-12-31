@@ -1,11 +1,11 @@
 const http=require('node:http'), {randomUUID,randomInt}=require('node:crypto')
 const fs=require('node:fs')
-const sketch=require('./sketch')
-const {levels}=require('./bot')
+const sketch=require('./sketch/sketch')
+const {levels}=require('./sketch/bot')
 
-const live=require('./live')
+const live=require('./shared/live')
 const rooms=new Map()
-const bluff=require('./bluff')
+const bluff=require('./bluff/bluff')
 function check(ok,msg='That action is no longer available.'){if(!ok)throw Error(msg)}
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu,'')
 function phase(r,state,seconds=0){
@@ -139,9 +139,16 @@ setInterval(()=>{
  if(guessed||before!==r.rev||head!==r.people[0]||count!==r.people.length)live.broadcast(r)
  }
 },500).unref()
-const arena=require('./auction/http')
-const siteFiles=new Set(['/site.css','/hub.js','/game-route.js','/mark.svg','/sketch.svg','/bluff.svg','/arena.svg',
- '/sketch-ui.js','/drawing.js','/bluff-ui.js','/bluff.css'])
+const arena=require('./auction/server/http')
+// Keep published URLs stable and expose only the browser files.
+const siteFiles=new Map()
+for(const [folder,files] of Object.entries({
+ site:['site.css','hub.js','game-route.js','mark.svg','sketch.svg','bluff.svg','arena.svg'],
+ sketch:['sketch-ui.js','drawing.js'],
+ bluff:['bluff-ui.js','bluff.css']
+})){
+ for(const file of files)siteFiles.set('/'+file,__dirname+'/'+folder+'/'+file)
+}
 const mime={css:'text/css',js:'text/javascript',svg:'image/svg+xml'}
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
@@ -155,11 +162,11 @@ const server=http.createServer(async(req,res)=>{
   }
   if(siteFiles.has(path)){
    res.setHeader('Content-Type',mime[path.split('.').pop()]+'; charset=utf-8')
-   return res.end(fs.readFileSync(__dirname+path))
+   return res.end(fs.readFileSync(siteFiles.get(path)))
   }
   res.setHeader('Content-Type','text/html; charset=utf-8')
   const game=/^\/(sketch|bluff)\/?$/.test(path)
-  return res.end(fs.readFileSync(__dirname+(game?'/index.html':'/hub.html')))
+  return res.end(fs.readFileSync(__dirname+'/site'+(game?'/index.html':'/hub.html')))
  }
  res.setHeader('Content-Type','application/json')
  try{

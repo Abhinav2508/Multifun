@@ -16,7 +16,7 @@ http.createServer((req,res)=>{
  res.setHeader('Content-Type',types[ext])
  res.setHeader('Cache-Control','no-store')
  if(name==='hall.js'){
-  const src=fs.readFileSync(path.join(__dirname,'../hall.js'),'utf8')
+  const src=fs.readFileSync(path.join(__dirname,'../client/hall.js'),'utf8')
   return res.end(src.slice(0,src.indexOf(' const skin=['))+' return {renderer,scene,camera,sun,stage,led,mesh,group,cube,display,light} }')
  }
  fs.readFile(libs[name]||path.join(__dirname,name),(err,data)=>err?res.writeHead(404).end():res.end(data))

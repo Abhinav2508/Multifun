@@ -1,6 +1,6 @@
 # Auction Arena single-table review
 
-Run `node auction/prototype/serve.cjs` from the project root and visit http://127.0.0.1:46932/ in a browser with WebGL 2 and DecompressionStream. Choose any of the ten tables in the header. Drag horizontally to orbit. The buttons simulate the local reaction poses. No database, network assets, auction credentials or live game events are used. The server reuses the opening section of ../hall.js through the LED stage. Check the stage boundary if the hall source changes.
+Run `node auction/prototype/serve.cjs` from the project root and visit http://127.0.0.1:46932/ in a browser with WebGL 2 and DecompressionStream. Choose any of the ten tables in the header. Drag horizontally to orbit. The buttons simulate the local reaction poses. No database, network assets, auction credentials or live game events are used. The server reuses the opening section of ../client/hall.js through the LED stage. Check the stage boundary if the hall source changes.
 
 ## Asset provenance
 

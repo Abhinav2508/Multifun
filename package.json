@@ -9,9 +9,12 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js && node practice.test.js && node sketch.test.js && node live.test.js && node drawing.test.js && node bots.test.js && node bluff.test.js && node auction/audio.test.mjs && node auction/hall.test.mjs && node auction/migrate.js --check && node navigation.test.js",
-    "auction:migrate": "node auction/migrate.js",
-    "test:auction": "node auction/squad.test.js && node auction/integration.test.js && node auction/season.test.js"
+    "test": "node tests/test.js && node tests/practice.test.js && node tests/sketch.test.js && node tests/live.test.js && node tests/drawing.test.js && node tests/bots.test.js && node tests/bluff.test.js && node auction/tests/audio.test.mjs && node auction/tests/hall.test.mjs && node auction/db/migrate.js --check && node tests/navigation.test.js",
+    "auction:migrate": "node auction/db/migrate.js",
+    "test:auction": "node auction/tests/squad.test.js && node auction/tests/integration.test.js && node auction/tests/season.test.js",
+    "build:practice": "node scripts/build-practice.js",
+    "test:profiles": "node auction/tests/profiles.test.mjs && node auction/tests/upgrade.test.mjs",
+    "test:upgrade": "node auction/tests/upgrade.integration.test.js"
   },
   "dependencies": {
     "pg": "^8.23.1",
